@@ -151,3 +151,15 @@ async def run_structured[SchemaT: BaseModel](
     raise AgentFailure(
         f"{agent}: output failed schema validation twice: {last_error}", tool_calls(), usage
     )
+
+
+async def embed_text(text: str) -> list[float]:
+    """Embedding for recurrence matching. The only other model call in the system."""
+    from google import genai
+
+    settings = get_settings()
+    client = genai.Client()
+    result = await asyncio.to_thread(
+        client.models.embed_content, model=settings.model_embedding, contents=text
+    )
+    return list(result.embeddings[0].values)
