@@ -53,6 +53,16 @@ for role in roles/datastore.user roles/bigquery.jobUser roles/cloudtasks.enqueue
   gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
     --member="serviceAccount:${RUN_SA}" --role="${role}" --condition=None >/dev/null
 done
+# Cloud Tasks attaches an OIDC token (as RUN_SA) to each enqueued task; the enqueuing
+# caller (RUN_SA itself) must be able to actAs RUN_SA to do that.
+gcloud iam service-accounts add-iam-policy-binding "${RUN_SA}" \
+  --member="serviceAccount:${RUN_SA}" --role="roles/iam.serviceAccountUser" >/dev/null
+
+echo "== Cloud Run invoker (needed when org policy blocks --allow-unauthenticated) =="
+if gcloud run services describe thomas --region="${REGION}" >/dev/null 2>&1; then
+  gcloud run services add-iam-policy-binding thomas --region="${REGION}" \
+    --member="serviceAccount:${RUN_SA}" --role="roles/run.invoker" >/dev/null
+fi
 for ds in plant_lms plant_docs plant_ops; do
   bq add-iam-policy-binding --member="serviceAccount:${RUN_SA}" \
     --role="roles/bigquery.dataViewer" "${PROJECT_ID}:${ds}" >/dev/null

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -92,7 +92,11 @@ class EvidenceRequirement(Strict):
         description="Which investigator gathers this evidence."
     )
     description: str = Field(description="What must be proven, in one sentence.")
-    params: Annotated[TrainingParams | DocumentParams, Field(discriminator="investigator")]
+    # No Field(discriminator=...): the Vertex AI schema converter in the pinned
+    # google-genai/google-adk versions rejects "discriminator"/"oneOf" in a
+    # response_schema. Plain union + the cross-check validator below give the
+    # same correctness guarantee via Pydantic's smart-union matching.
+    params: TrainingParams | DocumentParams
     acceptance: str = Field(description="The condition under which this requirement is SATISFIED.")
 
     @model_validator(mode="after")

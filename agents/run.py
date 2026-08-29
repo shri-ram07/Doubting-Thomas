@@ -115,7 +115,7 @@ async def run_structured[SchemaT: BaseModel](
     session = await session_service.create_session(
         app_name=APP_NAME, user_id=USER_ID, session_id=uuid.uuid4().hex
     )
-    model = str(llm_agent.model)
+    model = getattr(llm_agent.model, "model", None) or str(llm_agent.model)
     usage: dict = {}
 
     def tool_calls() -> list[ToolCall]:
@@ -158,7 +158,14 @@ async def embed_text(text: str) -> list[float]:
     from google import genai
 
     settings = get_settings()
-    client = genai.Client()
+    if settings.google_genai_use_vertexai:
+        client = genai.Client(
+            vertexai=True,
+            project=settings.google_cloud_project,
+            location=settings.google_cloud_model_location,
+        )
+    else:
+        client = genai.Client()
     result = await asyncio.to_thread(
         client.models.embed_content, model=settings.model_embedding, contents=text
     )

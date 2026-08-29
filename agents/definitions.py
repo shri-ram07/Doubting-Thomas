@@ -13,7 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from google import genai
 from google.adk.agents import LlmAgent
+from google.adk.models import Gemini
 from google.genai import types
 from pydantic import BaseModel
 
@@ -142,9 +144,18 @@ def instruction_for(spec: AgentSpec) -> str:
 def build_agent(name: str, capture: ToolCapture) -> LlmAgent:
     spec = SPECS[name]
     settings = get_settings()
+    model_id = getattr(settings, spec.model_key)
+    model: Any = model_id
+    if settings.google_genai_use_vertexai:
+        client = genai.Client(
+            vertexai=True,
+            project=settings.google_cloud_project,
+            location=settings.google_cloud_model_location,
+        )
+        model = Gemini(model=model_id, client=client)
     kwargs: dict[str, Any] = {
         "name": spec.name,
-        "model": getattr(settings, spec.model_key),
+        "model": model,
         "instruction": instruction_for(spec),
         "generate_content_config": types.GenerateContentConfig(temperature=0.2),
     }

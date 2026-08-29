@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     # GCP
     google_cloud_project: str = ""
     google_cloud_location: str = "us-central1"
+    # Vertex location used for genai model calls only (infra like Cloud Tasks always
+    # uses google_cloud_location). Separate because a model id can require a
+    # different Vertex location than the region holding the rest of the infra.
+    google_cloud_model_location: str = "us-central1"
     google_genai_use_vertexai: bool = True
     service_url: str = "http://localhost:8080"
 

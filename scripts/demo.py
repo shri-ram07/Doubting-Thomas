@@ -43,7 +43,13 @@ class HttpDriver:
 
     def __init__(self, base_url: str | None, auth: tuple[str, str] | None):
         if base_url:
-            self.client = httpx.Client(base_url=base_url, auth=auth, timeout=120, follow_redirects=False)
+            headers = {}
+            id_token = os.environ.get("ID_TOKEN")  # for Cloud Run services requiring run.invoker
+            if id_token:
+                headers["Authorization"] = f"Bearer {id_token}"
+            self.client = httpx.Client(
+                base_url=base_url, auth=auth, headers=headers, timeout=120, follow_redirects=False
+            )
             self.remote = True
         else:
             from fastapi.testclient import TestClient
