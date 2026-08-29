@@ -18,7 +18,7 @@ gcloud run deploy "${SERVICE}" \
   --max-instances 3 \
   --memory 1Gi \
   --allow-unauthenticated \
-  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},GOOGLE_CLOUD_MODEL_LOCATION=${MODEL_LOCATION:-${REGION}},GOOGLE_GENAI_USE_VERTEXAI=true,SYNC_JOBS=false,DEMO_MODE=true,TASKS_QUEUE=thomas-jobs,TASKS_SERVICE_ACCOUNT=${RUN_SA},ENABLE_TRACING=true" \
+  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},GOOGLE_CLOUD_MODEL_LOCATION=${MODEL_LOCATION:-${REGION}},GOOGLE_GENAI_USE_VERTEXAI=true,SYNC_JOBS=false,DEMO_MODE=true,TASKS_QUEUE=${QUEUE:-thomas-jobs},TASKS_SERVICE_ACCOUNT=${RUN_SA},ENABLE_TRACING=true" \
   --set-secrets "JOB_SECRET=thomas-job-secret:latest,SLACK_WEBHOOK_URL=thomas-slack-webhook:latest,UI_PASSWORD=thomas-ui-password:latest"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE}" --region "${REGION}" --format 'value(status.url)')"

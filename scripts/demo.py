@@ -238,7 +238,15 @@ def main() -> int:
           d60.result_detail if d60 else "no check doc")
     incident_state = store.get("incidents", "INC-0417").state
     check("incident REOPENED", incident_state is IncidentState.REOPENED, str(incident_state))
-    approvals = [a for a in store.list("approvals", incident_id="INC-0417") if a.state is ApprovalState.PENDING]
+    def pending_approvals():
+        found = [a for a in store.list("approvals", incident_id="INC-0417")
+                 if a.state is ApprovalState.PENDING]
+        return found or None
+
+    # Remote: the containment drafter is an async LLM call, so the approval lands
+    # a little after the incident flips to REOPENED.
+    approvals = (wait_for(pending_approvals, name="containment approval") if remote
+                 else pending_approvals()) or []
     check("containment approval PENDING", len(approvals) == 1,
           f"{len(approvals)} pending")
 
