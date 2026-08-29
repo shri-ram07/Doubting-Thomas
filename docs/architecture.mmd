@@ -1,0 +1,30 @@
+flowchart TB
+    human([Quality engineer])
+
+    subgraph cloudrun["Cloud Run — single FastAPI service"]
+        app["app/\nUI routes + job routes\n(OIDC / X-Job-Secret)"]
+        wf["workflows/\ndeterministic orchestration\nW1 plan · W2 contract · W3 verify\nW4 effectiveness · W5 recurrence · W6 approvals"]
+        agents["agents/ (Google ADK)\nplanner · training investigator\ndocuments investigator · adjudicator\nrecurrence judge · containment drafter"]
+        guards["deterministic guards\nschema retry · citation integrity\npolicy guard · timeouts · transitions"]
+    end
+
+    tasks[["Cloud Tasks\nnamed tasks + schedule_time"]]
+    fs[("Firestore\nincidents · actions · verification_runs\neffectiveness_checks · approvals · events")]
+    bq[("BigQuery (read-only)\nplant_lms · plant_docs · plant_ops")]
+    vertex["Gemini 3.5 via Vertex AI"]
+    slack["Slack webhook"]
+    trace["Cloud Trace"]
+
+    human -->|forms: claim / resolve / approve| app
+    app -->|enqueue| tasks
+    tasks -->|HTTP + OIDC| app
+    app --> wf
+    wf -->|typed calls| agents
+    agents --> vertex
+    agents -->|read-only tools| bq
+    wf -->|complaint_rate W4| bq
+    agents --> guards
+    guards --> wf
+    wf -->|transactions, version-checked| fs
+    wf -->|notify| slack
+    agents -.OTel spans.-> trace
