@@ -1,0 +1,51 @@
+# Agent cards: one entry per LLM boundary. Rendered at GET /agents.
+agents:
+  - name: planner_incident
+    version: 1
+    purpose: Derive the effectiveness plan (metric, scope, windows) for a new incident.
+    model_key: model_planner
+    tools: []
+    data_scope: none (context assembled by code)
+    output: IncidentPlan
+  - name: planner_action
+    version: 1
+    purpose: Turn a free-text corrective action into a checkable evidence contract.
+    model_key: model_planner
+    tools: []
+    data_scope: none (SOP revision metadata provided in context)
+    output: ActionContract
+  - name: investigator_training
+    version: 1
+    purpose: Reconcile personnel and LMS training records against one training requirement.
+    model_key: model_investigator
+    tools: [list_personnel, get_training_records, get_sop_revisions]
+    data_scope: BigQuery plant_lms (read-only) + plant_docs revision metadata
+    output: InvestigatorReport
+  - name: investigator_documents
+    version: 1
+    purpose: Judge whether an SOP revision's text contains the required changes and is effective.
+    model_key: model_investigator
+    tools: [get_sop_revisions, get_sop_revision_text]
+    data_scope: BigQuery plant_docs (read-only)
+    output: InvestigatorReport
+  - name: adjudicator
+    version: 1
+    purpose: Decide VERIFIED / REJECTED / INCONCLUSIVE from the contract and reports; cannot fetch.
+    model_key: model_adjudicator
+    tools: []
+    data_scope: none (reports only)
+    output: Verdict
+  - name: recurrence
+    version: 1
+    purpose: Confirm whether a new incident is a recurrence of a previously fixed one.
+    model_key: model_judge
+    tools: []
+    data_scope: none (candidate incidents provided in context)
+    output: RecurrenceJudgment
+  - name: containment
+    version: 1
+    purpose: Draft a containment proposal for a reopened incident; a human approves.
+    model_key: model_judge
+    tools: []
+    data_scope: none (trend numbers provided in context)
+    output: ContainmentProposal
