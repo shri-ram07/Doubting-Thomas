@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ incident.incident_id }} — Doubting Thomas{% endblock %}
+{% block content %}
+<h1>{{ incident.incident_id }}: {{ incident.title }}
+  <span class="state {{ incident.state }}">{{ incident.state }}</span></h1>
+<p>{{ incident.description }}</p>
+<p class="muted">Product {{ incident.product_id }} · line {{ incident.line_id }} ·
+  SOPs {{ incident.sop_ids|join(", ") }} · opened {{ incident.opened_at.date() }}
+  {% if incident.linked_incident_ids %} · linked:
+    {% for lid in incident.linked_incident_ids %}<a href="/incidents/{{ lid }}">{{ lid }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+  {% endif %}</p>
+
+{% if incident.reopen %}
+<div class="card"><strong>Reopened:</strong> {{ incident.reopen.reason }} at {{ incident.reopen.at }}
+  <pre>{{ incident.reopen.detail | tojson(indent=2) }}</pre></div>
+{% endif %}
+
+{% if incident.plan %}
+<div class="card"><strong>Effectiveness plan</strong> ({{ incident.plan_status }}):
+  watch <code>{{ incident.plan.effectiveness.metric }}</code> for
+  {{ incident.plan.effectiveness.scope.product_id }},
+  baseline {{ incident.plan.effectiveness.baseline_days }}d,
+  windows {{ incident.plan.effectiveness.windows|join("/") }}d.
+  <div class="muted">{{ incident.plan.rationale }}</div></div>
+{% else %}
+<p class="muted">Effectiveness plan: {{ incident.plan_status }}</p>
+{% endif %}
+
+<h2>Corrective actions</h2>
+<table>
+  <tr><th>Action</th><th>Text</th><th>Owner</th><th>State</th></tr>
+  {% for action in actions %}
+  <tr>
+    <td><a href="/actions/{{ action.action_id }}">{{ action.action_id }}</a></td>
+    <td>{{ action.text }}</td>
+    <td>{{ action.owner }}</td>
+    <td><span class="state {{ action.state }}">{{ action.state }}</span></td>
+  </tr>
+  {% endfor %}
+</table>
+<div class="card">
+  <form method="post" action="/incidents/{{ incident.incident_id }}/actions" class="inline">
+    <input name="action_id" placeholder="id (optional)">
+    <input name="text" placeholder="corrective action text" required size="45">
+    <input name="owner" placeholder="owner" required>
+    <button>Add action</button>
+  </form>
+</div>
+
+<h2>Effectiveness checks</h2>
+{% if checks %}
+<table>
+  <tr><th>Window</th><th>State</th><th>Detail</th></tr>
+  {% for check in checks %}
+  <tr><td>day {{ check.window_days }}</td>
+      <td><span class="state {{ check.state }}">{{ check.state }}</span></td>
+      <td class="muted">{{ check.result_detail }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="muted">No checks run yet.</p>{% endif %}
+<form method="post" action="/incidents/{{ incident.incident_id }}/simulate-check" class="inline">
+  <select name="window_days"><option>30</option><option>60</option><option>90</option></select>
+  <button class="subtle">Simulate day-N check</button>
+</form>
+
+{% if approvals %}
+<h2>Approvals</h2>
+{% for approval in approvals %}
+<div class="card">
+  <p><strong>{{ approval.approval_id }}</strong>
+    <span class="state {{ approval.state }}">{{ approval.state }}</span>
+    {% if approval.decided_by %}<span class="muted">by {{ approval.decided_by }} — {{ approval.note }}</span>{% endif %}</p>
+  <p>{{ approval.proposal.summary }}</p>
+  <ul>{% for pa in approval.proposal.proposed_actions %}<li>{{ pa }}</li>{% endfor %}</ul>
+  <p><strong>Hold:</strong> {% if approval.proposal.hold.recommended %}recommended — {{ approval.proposal.hold.scope }}{% else %}not recommended{% endif %}
+    <span class="muted">({{ approval.proposal.hold.rationale }})</span></p>
+  <p class="muted">Risk: {{ approval.proposal.risk_statement }}</p>
+  {% if approval.state == "PENDING" %}
+  <form method="post" action="/approvals/{{ approval.approval_id }}/decide" class="inline">
+    <select name="decision"><option>APPROVED</option><option>REJECTED</option></select>
+    <input name="by" placeholder="your name" required>
+    <input name="note" placeholder="note">
+    <button>Decide</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+<h2>Timeline</h2>
+<ul class="timeline">
+  {% for event in events %}
+  <li>
+    <span class="state">{{ event.type }}</span> {{ event.summary }}
+    <div class="who">{{ event.at }} · {{ event.actor }}
+      {% if event.run_id %}· <a href="/runs/{{ event.run_id }}?format=html">run</a>{% endif %}
+      {% if event.notified_at %}· notified{% endif %}</div>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>CAPA register</h1>
+
+{% if inconclusive_actions or pending_approvals %}
+<div class="card">
+  <h2 style="margin-top:0">Needs a human</h2>
+  {% for action in inconclusive_actions %}
+    <p><span class="state {{ action.state }}">{{ action.state }}</span>
+      <a href="/actions/{{ action.action_id }}">{{ action.action_id }}</a> — {{ action.text }}</p>
+  {% endfor %}
+  {% for approval in pending_approvals %}
+    <p><span class="state PENDING">APPROVAL PENDING</span>
+      <a href="/incidents/{{ approval.incident_id }}">{{ approval.approval_id }}</a>
+      — {{ approval.proposal.summary }}</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Incidents</h2>
+<table>
+  <tr><th>Incident</th><th>Title</th><th>Product / line</th><th>State</th><th>Opened</th></tr>
+  {% for incident in incidents %}
+  <tr>
+    <td><a href="/incidents/{{ incident.incident_id }}">{{ incident.incident_id }}</a></td>
+    <td>{{ incident.title }}</td>
+    <td>{{ incident.product_id }} / {{ incident.line_id }}</td>
+    <td><span class="state {{ incident.state }}">{{ incident.state }}</span></td>
+    <td class="muted">{{ incident.opened_at.date() }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>New incident</h2>
+<div class="card">
+  <form method="post" action="/incidents">
+    <p><input name="incident_id" placeholder="id (optional, e.g. INC-0442)">
+       <input name="title" placeholder="title" required size="40"></p>
+    <p><textarea name="description" placeholder="description" required rows="3" cols="70"></textarea></p>
+    <p><input name="product_id" placeholder="product id (e.g. P-2201)" required>
+       <input name="line_id" placeholder="line id (e.g. L3)" required>
+       <input name="sop_ids" placeholder="sop ids, comma separated"></p>
+    <button>Create incident</button>
+  </form>
+</div>
+{% endblock %}

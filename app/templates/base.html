@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Doubting Thomas{% endblock %}</title>
+  <style>
+    :root { --ink:#1a2332; --muted:#5b6a80; --line:#dfe5ee; --accent:#0b57d0;
+            --ok:#0a7d33; --bad:#b3261e; --warn:#9a6a00; --bg:#f6f8fb; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+    header { background:#0f1b2d; color:#fff; padding:.7rem 1.2rem; display:flex; gap:1.2rem; align-items:baseline; }
+    header a { color:#cfe0ff; text-decoration:none; }
+    header .brand { font-weight:700; font-size:1.05rem; color:#fff; }
+    main { max-width: 1080px; margin: 1.2rem auto; padding: 0 1rem; }
+    h1 { font-size:1.35rem; margin:.2rem 0 .8rem; } h2 { font-size:1.05rem; margin:1.4rem 0 .5rem; }
+    table { border-collapse: collapse; width:100%; background:#fff; }
+    th, td { text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding: .9rem 1rem; margin:.7rem 0; }
+    .state { display:inline-block; padding:.05rem .5rem; border-radius:99px; font-size:.75rem; font-weight:600;
+             border:1px solid var(--line); background:#eef2f8; }
+    .state.VERIFIED, .state.EFFECTIVE, .state.PASS, .state.APPROVED { background:#e2f3e7; color:var(--ok); border-color:#bfe3cb; }
+    .state.REJECTED, .state.FAIL, .state.REOPENED, .state.CONTRACT_FAILED, .state.FAILED { background:#fbe6e4; color:var(--bad); border-color:#f2c4c0; }
+    .state.INCONCLUSIVE, .state.PENDING, .state.CLAIMED, .state.VERIFYING, .state.WATCHING, .state.SKIPPED { background:#fdf3dc; color:var(--warn); border-color:#eedaa6; }
+    .muted { color:var(--muted); font-size:.85rem; }
+    form.inline { display:inline-flex; gap:.4rem; align-items:center; flex-wrap:wrap; margin:.2rem 0; }
+    input, select, textarea { font:inherit; padding:.3rem .45rem; border:1px solid var(--line); border-radius:6px; }
+    button { font:inherit; padding:.35rem .8rem; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+    button.subtle { background:#e8edf5; color:var(--ink); }
+    ul.timeline { list-style:none; padding:0; margin:0; }
+    ul.timeline li { border-left:3px solid var(--line); padding:.35rem .8rem; margin:.15rem 0; background:#fff; }
+    ul.timeline .who { color:var(--muted); font-size:.78rem; }
+    code, pre { background:#eef2f8; border-radius:5px; padding:.1rem .3rem; font-size:.85em; }
+    pre { padding:.6rem .8rem; overflow-x:auto; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">Doubting Thomas</a>
+  <span class="muted">every closure is an unproven claim</span>
+  <a href="/agents">Agents</a>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

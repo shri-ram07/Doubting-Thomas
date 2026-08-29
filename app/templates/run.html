@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Run {{ run.claim_id }} — Doubting Thomas{% endblock %}
+{% block content %}
+<h1>Verification run <code>{{ run.claim_id }}</code>
+  <span class="state {{ run.state }}">{{ run.state }}</span></h1>
+<p class="muted">Action <a href="/actions/{{ run.action_id }}">{{ run.action_id }}</a>
+  · incident <a href="/incidents/{{ run.incident_id }}">{{ run.incident_id }}</a>
+  · started {{ run.started_at }} · finished {{ run.finished_at }}
+  · <a href="/runs/{{ run.claim_id }}">raw json</a></p>
+{% if run.error %}<div class="card"><strong>Error:</strong> {{ run.error }}</div>{% endif %}
+
+{% if run.verdict %}
+<div class="card">
+  <p><span class="state {{ run.verdict.decision }}">{{ run.verdict.decision }}</span>
+    {% if run.overrides %} · overrides: <code>{{ run.overrides|join(", ") }}</code>{% endif %}</p>
+  <p>{{ run.verdict.rationale }}</p>
+  {% if run.verdict.gaps_for_owner %}
+  <ul>{% for gap in run.verdict.gaps_for_owner %}<li>{{ gap }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endif %}
+
+<h2>Investigator reports</h2>
+{% for report in run.reports %}
+<div class="card">
+  <p><strong>{{ report.requirement_id }}</strong> ({{ report.investigator }})
+    <span class="state {{ report.status }}">{{ report.status }}</span></p>
+  <p class="muted">{{ report.summary }}</p>
+  {% if report.findings %}
+  <table><tr><th>Finding</th><th>Statement</th><th>Cited records</th></tr>
+  {% for finding in report.findings %}
+  <tr><td>{{ finding.finding_id }}</td><td>{{ finding.statement }}</td>
+      <td><code>{{ finding.record_ids|join(", ") }}</code></td></tr>
+  {% endfor %}</table>
+  {% endif %}
+  {% if report.gaps %}
+  <p><strong>Gaps</strong></p>
+  <ul>{% for gap in report.gaps %}
+    <li>{{ gap.description }}
+      {% if gap.subject_ids %}— subjects <code>{{ gap.subject_ids|join(", ") }}</code>{% endif %}
+      {% if gap.record_ids %}— records <code>{{ gap.record_ids|join(", ") }}</code>{% endif %}</li>
+  {% endfor %}</ul>
+  {% endif %}
+</div>
+{% endfor %}
+
+<h2>Tool calls</h2>
+<table>
+  <tr><th>Agent</th><th>Tool</th><th>Args</th><th>Records</th><th>ms</th></tr>
+  {% for call in run.tool_calls %}
+  <tr><td>{{ call.agent }}</td><td><code>{{ call.tool }}</code></td>
+      <td class="muted"><code>{{ call.args }}</code></td>
+      <td class="muted">{{ call.record_ids|length }}: <code>{{ call.record_ids[:8]|join(", ") }}{% if call.record_ids|length > 8 %}…{% endif %}</code></td>
+      <td>{{ call.ms }}</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Token usage</h2>
+<table>
+  <tr><th>Model</th><th>Input tokens</th><th>Output tokens</th><th>Calls</th></tr>
+  {% for model, numbers in run.usage.items() %}
+  <tr><td><code>{{ model }}</code></td><td>{{ numbers.input_tokens }}</td>
+      <td>{{ numbers.output_tokens }}</td><td>{{ numbers.calls }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

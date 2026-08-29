@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Agents — Doubting Thomas{% endblock %}
+{% block content %}
+<h1>Agent registry</h1>
+<p class="muted">Every LLM boundary in the system. Control flow is code; each agent returns one
+typed object, validated and cross-checked (citations, policy guard) before it can affect state.
+No agent has a write tool.</p>
+{% for agent in agents %}
+<div class="card">
+  <p><strong>{{ agent.name }}</strong> <span class="muted">v{{ agent.version }}</span>
+    · model <code>{{ agent.model }}</code></p>
+  <p>{{ agent.purpose }}</p>
+  <p class="muted">Tools: {% if agent.tools %}<code>{{ agent.tools|join(", ") }}</code>{% else %}none{% endif %}
+    · Data scope: {{ agent.data_scope }} · Output: <code>{{ agent.output }}</code></p>
+</div>
+{% endfor %}
+{% endblock %}

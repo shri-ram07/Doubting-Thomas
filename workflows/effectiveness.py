@@ -42,7 +42,7 @@ def _window(raw: dict) -> RateWindow:
     )
 
 
-def _verified_at(store: Store, incident_id: str) -> datetime | None:
+def latest_verified_at(store: Store, incident_id: str) -> datetime | None:
     stamps = [
         a.verified_at
         for a in store.list("actions", incident_id=incident_id)
@@ -168,7 +168,7 @@ async def run_effectiveness_check(incident_id: str, window_days: int, as_of: dat
         )
         return "skipped-not-watching"
 
-    verified_at = _verified_at(store, incident_id)
+    verified_at = latest_verified_at(store, incident_id)
     if verified_at is None:
         raise ValueError(f"incident {incident_id} is WATCHING but has no verified actions")
 

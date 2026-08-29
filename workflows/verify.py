@@ -147,7 +147,7 @@ async def _adjudicate(
     return verdict
 
 
-async def _maybe_start_watching(store: Store, incident_id: str) -> None:
+async def maybe_start_watching(store: Store, incident_id: str) -> None:
     actions = store.list("actions", incident_id=incident_id)
     relevant = [a for a in actions if a.state is not ActionState.CANCELLED]
     if not relevant or any(a.state is not ActionState.VERIFIED for a in relevant):
@@ -343,5 +343,5 @@ async def verify_claim(action_id: str, claim_id: str) -> str:
     await notify_event(store, verdict_event)
 
     if outcome == "decided" and verdict.decision is VerdictDecision.VERIFIED:
-        await _maybe_start_watching(store, run.incident_id)
+        await maybe_start_watching(store, run.incident_id)
     return f"completed-{verdict.decision.lower()}"

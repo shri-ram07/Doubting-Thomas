@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ action.action_id }} — Doubting Thomas{% endblock %}
+{% block content %}
+<h1>{{ action.action_id }} <span class="state {{ action.state }}">{{ action.state }}</span></h1>
+<p>{{ action.text }}</p>
+<p class="muted">Incident <a href="/incidents/{{ action.incident_id }}">{{ action.incident_id }}</a>
+  · owner {{ action.owner }}
+  {% if action.verified_at %} · verified {{ action.verified_at }}{% endif %}</p>
+
+{% if action.state in ("OPEN", "REJECTED") %}
+<div class="card">
+  <form method="post" action="/actions/{{ action.action_id }}/claim" class="inline">
+    <input name="claimed_by" placeholder="your name" required>
+    <button>Mark complete (claim)</button>
+  </form>
+  <span class="muted">Claiming triggers evidence verification. Unsubstantiated claims are rejected.</span>
+</div>
+{% endif %}
+
+{% if action.state == "INCONCLUSIVE" %}
+<div class="card">
+  <strong>Needs a human decision.</strong>
+  <form method="post" action="/actions/{{ action.action_id }}/resolve" class="inline">
+    <select name="decision"><option>VERIFIED</option><option>REJECTED</option></select>
+    <input name="by" placeholder="your name" required>
+    <input name="note" placeholder="note">
+    <button>Resolve</button>
+  </form>
+</div>
+{% endif %}
+
+<h2>Evidence contract <span class="muted">({{ action.contract_status }})</span></h2>
+{% if action.contract %}
+<div class="card">
+  <p><em>{{ action.contract.intent }}</em></p>
+  <table>
+    <tr><th>Req</th><th>Investigator</th><th>Description</th><th>Acceptance</th></tr>
+    {% for req in action.contract.requirements %}
+    <tr><td>{{ req.requirement_id }}</td><td>{{ req.investigator }}</td>
+        <td>{{ req.description }}<div class="muted"><code>{{ req.params.model_dump() }}</code></div></td>
+        <td class="muted">{{ req.acceptance }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if action.contract.notes %}<p class="muted">Notes: {{ action.contract.notes }}</p>{% endif %}
+</div>
+{% else %}<p class="muted">No contract yet.</p>{% endif %}
+
+{% if action.verdict %}
+<h2>Latest verdict</h2>
+<div class="card">
+  <p><span class="state {{ action.verdict.decision }}">{{ action.verdict.decision }}</span>
+     confidence {{ "%.0f%%"|format(action.verdict.confidence * 100) }}</p>
+  <p>{{ action.verdict.rationale }}</p>
+  {% if action.verdict.gaps_for_owner %}
+  <p><strong>Gaps to fix before reclaiming:</strong></p>
+  <ul>{% for gap in action.verdict.gaps_for_owner %}<li>{{ gap }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if action.verdict.cited_finding_ids %}
+  <p class="muted">Cited findings: {{ action.verdict.cited_finding_ids|join(", ") }}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if run %}
+<h2>Latest verification run</h2>
+<div class="card">
+  <p><code>{{ run.claim_id }}</code> <span class="state {{ run.state }}">{{ run.state }}</span>
+    {% if run.overrides %}· overrides: {{ run.overrides|join(", ") }}{% endif %}
+    · <a href="/runs/{{ run.claim_id }}?format=html">details</a>
+    · <a href="/runs/{{ run.claim_id }}">json</a></p>
+  {% for report in run.reports %}
+  <p><strong>{{ report.requirement_id }}</strong> ({{ report.investigator }})
+     <span class="state {{ report.status }}">{{ report.status }}</span><br>
+     <span class="muted">{{ report.summary }}</span></p>
+  {% if report.gaps %}<ul>{% for gap in report.gaps %}
+    <li>{{ gap.description }}{% if gap.subject_ids %} — <code>{{ gap.subject_ids|join(", ") }}</code>{% endif %}</li>
+  {% endfor %}</ul>{% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
