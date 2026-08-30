@@ -378,8 +378,9 @@ python -m uvicorn app.main:app --port 8000</pre>
     <p style="font-size:14.5px;color:var(--muted);max-width:64ch">To drive it live in the browser instead of watching the script, run <code>demo.py --reset</code> to clear the register, then use the Claim, Simulate and Approve buttons yourself &mdash; reseeding phase 2 between the rejection and the second claim.</p>
 
     <div class="note">
-      <h3>Seed and demo on the same day</h3>
-      <p>All the dates in the evidence data are calculated from the day you seed it. The day-30 check passes by a deliberately narrow margin, so if you seed on Monday and demo on Wednesday, that check flips to a failure. Re-run the phase 1 seed before you record.</p>
+      <h3>Two things that will trip you up</h3>
+      <p><strong>Seed and demo on the same day.</strong> All the dates in the evidence data are calculated from the day you seed it. The day-30 check passes by a deliberately narrow margin, so if you seed on Monday and demo on Wednesday, that check flips to a failure. Re-run the phase 1 seed before you record.</p>
+      <p><strong>Don't replay the deployed demo twice within an hour.</strong> Background jobs are queued under fixed names so a retry can't run the same work twice. Cloud Tasks remembers a finished name for about an hour &mdash; correct in production, but a reset-and-replay inside that window is silently dropped. Wait it out, roll the queue, or just run the demo locally, which doesn't use Cloud Tasks at all.</p>
     </div>
   </div>
 </section>

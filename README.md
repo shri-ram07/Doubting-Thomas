@@ -91,6 +91,25 @@ Scripts hitting the service directly need `ID_TOKEN=$(gcloud auth print-identity
 `scripts/demo.py` reads. Cloud Tasks is unaffected — it authenticates with an OIDC token as
 `thomas-run@`.
 
+### Replaying the demo against the deployed service
+
+Jobs are enqueued under deterministic task names (`contract-ACT-0417-1-1` and friends) so a
+retried POST can't run a workflow twice. Cloud Tasks remembers a completed task's name for about
+an hour, which is correct in production but bites the demo: `demo.py --reset` wipes Firestore and
+then recreates the *same* names, so a second remote run inside that hour is silently dropped —
+the enqueue logs `already enqueued; no-op`, no task dispatches, and the script times out waiting
+for a contract.
+
+Either wait out the hour, or roll the queue (env var only, no rebuild):
+
+```bash
+gcloud tasks queues create thomas-jobs-3 --location=us-central1   --max-dispatches-per-second=2 --max-concurrent-dispatches=4 --max-attempts=3 --min-backoff=10s
+gcloud run services update thomas --region=us-central1 --update-env-vars TASKS_QUEUE=thomas-jobs-3
+```
+
+Never `purge` a queue to clear this: purging extends the name-dedup window from 1 hour to 9 days.
+In-process runs (`demo.py` with no `--base-url`) are unaffected — they bypass Cloud Tasks.
+
 ## The demo scenario
 
 `INC-0417`: luer connector disconnections on product P-2201 ("Cardio-Set 12", line L3);
