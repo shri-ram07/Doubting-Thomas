@@ -54,10 +54,14 @@ pip install -e ".[dev]"           # python 3.12
 export GOOGLE_CLOUD_PROJECT=$PROJECT_ID
 python scripts/seed_bigquery.py --phase 1
 
-# 3. set real secret values (job secret, slack webhook, ui password)
+# 3. set real secret values (job secret, slack webhook, ui password, model api key)
 printf 'my-job-secret' | gcloud secrets versions add thomas-job-secret --data-file=-
+printf 'your-gemini-api-key' | gcloud secrets create thomas-api-key --data-file=-
 
 # 4. deploy to Cloud Run
+#    Model boundary defaults to the Gemini Developer API key (secret thomas-api-key).
+#    For Vertex AI instead: GOOGLE_GENAI_USE_VERTEXAI=true MODEL_LOCATION=global ./scripts/deploy.sh
+#    Model ids are env-driven: export MODEL_PLANNER=... etc. to override the app defaults.
 ./scripts/deploy.sh
 
 # 5. sanity: ADK spike + live evals (optional)
@@ -67,8 +71,25 @@ RUN_GCP_TESTS=1 RUN_LLM_TESTS=1 pytest tests/store tests/evidence tests/agents
 # 6. full E2E rehearsal (in-process, SYNC_JOBS=true)
 python scripts/demo.py --reset
 # or against the deployed service (real Cloud Tasks):
+export ID_TOKEN=$(gcloud auth print-identity-token)
 python scripts/demo.py --reset --base-url https://thomas-xxxx.run.app
 ```
+
+### Reaching the UI when the service is private
+
+`deploy.sh` asks for `--allow-unauthenticated`, but an org policy can refuse the `allUsers`
+binding (it does on the project this was built against) — gcloud warns and deploys anyway, and
+the service then answers **403** to unauthenticated requests. That is fine; nothing needs to be
+public. Grant yourself `roles/run.invoker` and tunnel:
+
+```bash
+gcloud components install cloud-run-proxy    # one-time; needs an elevated shell on Windows
+gcloud run services proxy thomas --region us-central1 --port 8080   # then open localhost:8080
+```
+
+Scripts hitting the service directly need `ID_TOKEN=$(gcloud auth print-identity-token)`, which
+`scripts/demo.py` reads. Cloud Tasks is unaffected — it authenticates with an OIDC token as
+`thomas-run@`.
 
 ## The demo scenario
 

@@ -106,3 +106,35 @@ async def test_timeout_becomes_agent_failure(monkeypatch):
     monkeypatch.setattr(run_mod, "_run_turn", slow)
     with pytest.raises(AgentFailure, match="timed out"):
         await run_structured("adjudicator", "input", Sample, timeout_s=0)
+
+
+async def test_transient_429_is_retried_without_costing_a_validation_attempt(monkeypatch):
+    monkeypatch.setattr(run_mod, "TRANSIENT_BACKOFF_S", (0, 0, 0))
+    calls: list[str] = []
+
+    async def flaky(runner, session_id, message, model, usage):
+        calls.append(message)
+        if len(calls) == 1:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED. quota")
+        return GOOD
+
+    monkeypatch.setattr(run_mod, "_run_turn", flaky)
+    obj, _, _ = await run_structured("adjudicator", "input", Sample)
+    assert obj.value == 3
+    # the retry resends the original input, not a validation-correction message
+    assert calls == ["input", "input"]
+
+
+async def test_transient_retries_give_up_and_raise(monkeypatch):
+    monkeypatch.setattr(run_mod, "TRANSIENT_BACKOFF_S", (0, 0))
+    attempts = 0
+
+    async def always_429(runner, session_id, message, model, usage):
+        nonlocal attempts
+        attempts += 1
+        raise RuntimeError("429 RESOURCE_EXHAUSTED. quota")
+
+    monkeypatch.setattr(run_mod, "_run_turn", always_429)
+    with pytest.raises(AgentFailure, match="RESOURCE_EXHAUSTED"):
+        await run_structured("adjudicator", "input", Sample)
+    assert attempts == 3  # initial + 2 backoff retries

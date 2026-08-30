@@ -13,8 +13,17 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+def _hide_additional_properties(schema: dict) -> None:
+    """Gemini's response_schema rejects `additionalProperties` outright (the Developer
+    API 400s on it). Keep extra="forbid" for our own validation of model output, but
+    drop the keyword from the advertised JSON schema."""
+    schema.pop("additionalProperties", None)
+
+
 class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra=_hide_additional_properties
+    )
 
 
 class ReportStatus(StrEnum):

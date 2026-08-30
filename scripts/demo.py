@@ -136,9 +136,14 @@ def main() -> int:
         # equivalent — the UI create form isn't used because opened_at must be 100 days ago.
         pass
     from workflows.plan import derive_incident_plan
+    from workflows.recurrence import check_recurrence
     import asyncio
 
     asyncio.run(derive_incident_plan("INC-0417"))
+    # POST /incidents enqueues the recurrence check too, and that job is what stores the
+    # incident embedding. This incident was seeded straight into the store (opened_at must
+    # be 100 days ago), so run it here as well or INC-0417 is invisible to --recurrence.
+    asyncio.run(check_recurrence("INC-0417"))
     incident = store.get("incidents", "INC-0417")
     check("incident seeded with plan", incident is not None and incident.plan_status.value in ("READY", "FAILED"),
           f"plan_status={incident.plan_status}")

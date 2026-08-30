@@ -26,6 +26,25 @@ log = logging.getLogger(__name__)
 APP_NAME = "thomas"
 USER_ID = "workflow"
 
+# Vertex shared-quota 429s and transient 5xx are the one failure mode that kills an
+# otherwise-good run. Every model call in the system funnels through run_structured,
+# so retry them here with backoff; they do not consume a schema-validation attempt.
+TRANSIENT_MARKERS = (
+    "RESOURCE_EXHAUSTED",
+    "ResourceExhausted",
+    "429",
+    "UNAVAILABLE",
+    "503",
+    "500 INTERNAL",
+    "DEADLINE_EXCEEDED",
+)
+TRANSIENT_BACKOFF_S = (5, 15, 45)
+
+
+def _is_transient(exc: Exception) -> bool:
+    text = f"{type(exc).__name__}: {exc}"
+    return any(marker in text for marker in TRANSIENT_MARKERS)
+
 
 class AgentFailure(Exception):
     """The agent could not produce a valid object; partial artifacts attached."""
@@ -123,7 +142,9 @@ async def run_structured[SchemaT: BaseModel](
 
     message = input_text
     last_error: Exception | None = None
-    for attempt in range(2):
+    attempt = 0
+    transient = 0
+    while attempt < 2:
         try:
             async with asyncio.timeout(timeout):
                 final_text = await _run_turn(runner, session.id, message, model, usage)
@@ -136,13 +157,22 @@ async def run_structured[SchemaT: BaseModel](
         except AgentFailure:
             raise
         except Exception as exc:
+            if _is_transient(exc) and transient < len(TRANSIENT_BACKOFF_S):
+                delay = TRANSIENT_BACKOFF_S[transient]
+                transient += 1
+                log.warning(
+                    "agent %s hit a transient model error (%s); retrying in %ss", agent, exc, delay
+                )
+                await asyncio.sleep(delay)
+                continue
             raise AgentFailure(f"{agent}: run failed: {exc}", tool_calls(), usage) from exc
+        attempt += 1
         try:
             obj = schema.model_validate_json(extract_json(final_text))
             return obj, tool_calls(), usage
         except ValidationError as exc:
             last_error = exc
-            log.warning("agent %s output failed validation (attempt %d)", agent, attempt + 1)
+            log.warning("agent %s output failed validation (attempt %d)", agent, attempt)
             message = (
                 f"Your reply failed schema validation:\n{exc}\n"
                 f"Reply again with ONLY the corrected JSON object matching the "
