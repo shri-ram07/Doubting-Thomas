@@ -75,13 +75,11 @@ def wait_for(predicate, timeout_s: int = 180, interval_s: float = 3.0, name: str
 
 
 def reset(store) -> None:
+    """Clear the demo incidents. Shares one definition with the UI's Reset button."""
+    from app.demo import clear_demo_documents
+
     print("Resetting demo documents ...")
-    client = store._client
-    for incident_id in ("INC-0417", "INC-0442"):
-        for collection in ("verification_runs", "effectiveness_checks", "approvals", "events", "actions"):
-            for snap in client.collection(collection).where("incident_id", "==", incident_id).stream():
-                snap.reference.delete()
-        client.collection("incidents").document(incident_id).delete()
+    print(f"  {clear_demo_documents(store)} documents deleted")
 
 
 def main() -> int:

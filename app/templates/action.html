@@ -1,80 +1,124 @@
 {% extends "base.html" %}
 {% block title %}{{ action.action_id }} — Doubting Thomas{% endblock %}
+{% block head %}
+  {% if action.state in ("CLAIMED", "VERIFYING", "PENDING_CONTRACT") %}
+  <meta http-equiv="refresh" content="5">
+  {% endif %}
+{% endblock %}
 {% block content %}
 <h1>{{ action.action_id }} <span class="state {{ action.state }}">{{ action.state }}</span></h1>
-<p>{{ action.text }}</p>
-<p class="muted">Incident <a href="/incidents/{{ action.incident_id }}">{{ action.incident_id }}</a>
+<p class="lede">{{ action.text }}</p>
+<p class="meta">Incident <a href="/incidents/{{ action.incident_id }}">{{ action.incident_id }}</a>
   · owner {{ action.owner }}
-  {% if action.verified_at %} · verified {{ action.verified_at }}{% endif %}</p>
+  {% if action.verified_at %} · verified {{ action.verified_at.strftime("%Y-%m-%d %H:%M") }}{% endif %}</p>
+
+{% if action.state in ("CLAIMED", "VERIFYING") %}
+<div class="banner working"><span class="pulse"></span>
+  <span><strong>Checking the evidence.</strong> The investigators are querying the plant's systems
+    now — this page refreshes itself until a verdict lands.</span></div>
+{% elif action.state == "PENDING_CONTRACT" %}
+<div class="banner working"><span class="pulse"></span>
+  <span>Working out what would count as proof for this action.</span></div>
+{% endif %}
 
 {% if action.state in ("OPEN", "REJECTED") %}
 <div class="card">
-  <form method="post" action="/actions/{{ action.action_id }}/claim" class="inline">
-    <input name="claimed_by" placeholder="your name" required>
-    <button>Mark complete (claim)</button>
-  </form>
-  <span class="muted">Claiming triggers evidence verification. Unsubstantiated claims are rejected.</span>
+  <div class="spread">
+    <div>
+      <h3>{% if action.state == "REJECTED" %}Claim it again{% else %}Claim this action{% endif %}</h3>
+      <p class="muted" style="margin:0">Claiming triggers evidence verification.
+        Unsubstantiated claims are rejected.</p>
+    </div>
+    <form method="post" action="/actions/{{ action.action_id }}/claim" class="inline">
+      <input name="claimed_by" placeholder="your name" required>
+      <button>Mark complete (claim)</button>
+    </form>
+  </div>
 </div>
 {% endif %}
 
 {% if action.state == "INCONCLUSIVE" %}
 <div class="card">
-  <strong>Needs a human decision.</strong>
-  <form method="post" action="/actions/{{ action.action_id }}/resolve" class="inline">
-    <select name="decision"><option>VERIFIED</option><option>REJECTED</option></select>
-    <input name="by" placeholder="your name" required>
-    <input name="note" placeholder="note">
-    <button>Resolve</button>
-  </form>
+  <div class="spread">
+    <div>
+      <h3>Needs a human decision</h3>
+      <p class="muted" style="margin:0">The evidence could not be established, so the system
+        refused to decide.</p>
+    </div>
+    <form method="post" action="/actions/{{ action.action_id }}/resolve" class="inline">
+      <select name="decision"><option>VERIFIED</option><option>REJECTED</option></select>
+      <input name="by" placeholder="your name" required>
+      <input name="note" placeholder="note">
+      <button>Resolve</button>
+    </form>
+  </div>
 </div>
 {% endif %}
-
-<h2>Evidence contract <span class="muted">({{ action.contract_status }})</span></h2>
-{% if action.contract %}
-<div class="card">
-  <p><em>{{ action.contract.intent }}</em></p>
-  <table>
-    <tr><th>Req</th><th>Investigator</th><th>Description</th><th>Acceptance</th></tr>
-    {% for req in action.contract.requirements %}
-    <tr><td>{{ req.requirement_id }}</td><td>{{ req.investigator }}</td>
-        <td>{{ req.description }}<div class="muted"><code>{{ req.params.model_dump() }}</code></div></td>
-        <td class="muted">{{ req.acceptance }}</td></tr>
-    {% endfor %}
-  </table>
-  {% if action.contract.notes %}<p class="muted">Notes: {{ action.contract.notes }}</p>{% endif %}
-</div>
-{% else %}<p class="muted">No contract yet.</p>{% endif %}
 
 {% if action.verdict %}
 <h2>Latest verdict</h2>
 <div class="card">
-  <p><span class="state {{ action.verdict.decision }}">{{ action.verdict.decision }}</span>
-     confidence {{ "%.0f%%"|format(action.verdict.confidence * 100) }}</p>
-  <p>{{ action.verdict.rationale }}</p>
+  <div class="row">
+    <span class="state {{ action.verdict.decision }}">{{ action.verdict.decision }}</span>
+    <span class="muted">confidence {{ "%.0f%%"|format(action.verdict.confidence * 100) }}</span>
+    {% if run %}<span class="muted">·
+      <a href="/runs/{{ run.claim_id }}?format=html">how this was decided</a></span>{% endif %}
+  </div>
+  <p style="margin:.5rem 0 0">{{ action.verdict.rationale }}</p>
   {% if action.verdict.gaps_for_owner %}
-  <p><strong>Gaps to fix before reclaiming:</strong></p>
-  <ul>{% for gap in action.verdict.gaps_for_owner %}<li>{{ gap }}</li>{% endfor %}</ul>
-  {% endif %}
-  {% if action.verdict.cited_finding_ids %}
-  <p class="muted">Cited findings: {{ action.verdict.cited_finding_ids|join(", ") }}</p>
+  <h3 style="margin:.9rem 0 .3rem">Fix these before reclaiming</h3>
+  <ul style="margin:0; padding-left:1.1rem">
+    {% for gap in action.verdict.gaps_for_owner %}<li>{{ gap }}</li>{% endfor %}
+  </ul>
   {% endif %}
 </div>
 {% endif %}
 
+<h2>Evidence contract <span class="state">{{ action.contract_status }}</span></h2>
+{% if action.contract %}
+<div class="card">
+  <p class="muted" style="margin:0 0 .6rem"><em>{{ action.contract.intent }}</em></p>
+  <div class="tw"><table>
+    <tr><th>Req</th><th>Investigator</th><th>What must be shown</th><th>Satisfied when</th></tr>
+    {% for req in action.contract.requirements %}
+    <tr><td class="mono">{{ req.requirement_id }}</td>
+        <td class="muted">{{ req.investigator }}</td>
+        <td>{{ req.description }}
+          <details><summary>parameters</summary>
+            <pre><code>{{ req.params.model_dump_json(indent=2) }}</code></pre></details></td>
+        <td class="muted">{{ req.acceptance }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% if action.contract.notes %}<p class="muted" style="margin:.6rem 0 0">{{ action.contract.notes }}</p>{% endif %}
+</div>
+{% else %}<p class="empty">No contract yet.</p>{% endif %}
+
 {% if run %}
 <h2>Latest verification run</h2>
 <div class="card">
-  <p><code>{{ run.claim_id }}</code> <span class="state {{ run.state }}">{{ run.state }}</span>
-    {% if run.overrides %}· overrides: {{ run.overrides|join(", ") }}{% endif %}
-    · <a href="/runs/{{ run.claim_id }}?format=html">details</a>
-    · <a href="/runs/{{ run.claim_id }}">json</a></p>
+  <div class="row">
+    <code>{{ run.claim_id }}</code>
+    <span class="state {{ run.state }}">{{ run.state }}</span>
+    {% if run.overrides %}<span class="muted">overrides:
+      <code>{{ run.overrides|join(", ") }}</code></span>{% endif %}
+    <a href="/runs/{{ run.claim_id }}?format=html">full decision chain</a>
+    <a href="/runs/{{ run.claim_id }}" class="muted">json</a>
+  </div>
   {% for report in run.reports %}
-  <p><strong>{{ report.requirement_id }}</strong> ({{ report.investigator }})
-     <span class="state {{ report.status }}">{{ report.status }}</span><br>
-     <span class="muted">{{ report.summary }}</span></p>
-  {% if report.gaps %}<ul>{% for gap in report.gaps %}
-    <li>{{ gap.description }}{% if gap.subject_ids %} — <code>{{ gap.subject_ids|join(", ") }}</code>{% endif %}</li>
-  {% endfor %}</ul>{% endif %}
+  <div class="card quiet">
+    <div class="row"><strong>{{ report.requirement_id }}</strong>
+      <span class="muted">investigator_{{ report.investigator }}</span>
+      <span class="state {{ report.status }}">{{ report.status }}</span></div>
+    <p class="muted" style="margin:.35rem 0 0">{{ report.summary }}</p>
+    {% if report.gaps %}
+    <ul style="margin:.45rem 0 0; padding-left:1.1rem; font-size:.9rem">
+      {% for gap in report.gaps %}
+      <li>{{ gap.description }}{% if gap.subject_ids %}
+        — <code>{{ gap.subject_ids|join(", ") }}</code>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
   {% endfor %}
 </div>
 {% endif %}

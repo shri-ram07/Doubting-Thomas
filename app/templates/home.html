@@ -1,43 +1,74 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>CAPA register</h1>
+<p class="lede">Corrective actions are closed only when the evidence in the plant's own systems
+  says they were done. Nothing here closes on someone's word.</p>
 
 {% if inconclusive_actions or pending_approvals %}
+<h2>Needs a human</h2>
 <div class="card">
-  <h2 style="margin-top:0">Needs a human</h2>
   {% for action in inconclusive_actions %}
-    <p><span class="state {{ action.state }}">{{ action.state }}</span>
-      <a href="/actions/{{ action.action_id }}">{{ action.action_id }}</a> — {{ action.text }}</p>
+    <p class="row" style="margin:.25rem 0"><span class="state {{ action.state }}">{{ action.state }}</span>
+      <a href="/actions/{{ action.action_id }}">{{ action.action_id }}</a>
+      <span class="muted">{{ action.text }}</span></p>
   {% endfor %}
   {% for approval in pending_approvals %}
-    <p><span class="state PENDING">APPROVAL PENDING</span>
+    <p class="row" style="margin:.25rem 0"><span class="state PENDING">Approval pending</span>
       <a href="/incidents/{{ approval.incident_id }}">{{ approval.approval_id }}</a>
-      — {{ approval.proposal.summary }}</p>
+      <span class="muted">{{ approval.proposal.summary }}</span></p>
   {% endfor %}
 </div>
 {% endif %}
 
 <h2>Incidents</h2>
-<table>
+{% if incidents %}
+<div class="tw"><table>
   <tr><th>Incident</th><th>Title</th><th>Product / line</th><th>State</th><th>Opened</th></tr>
   {% for incident in incidents %}
   <tr>
     <td><a href="/incidents/{{ incident.incident_id }}">{{ incident.incident_id }}</a></td>
     <td>{{ incident.title }}</td>
-    <td>{{ incident.product_id }} / {{ incident.line_id }}</td>
+    <td class="muted">{{ incident.product_id }} / {{ incident.line_id }}</td>
     <td><span class="state {{ incident.state }}">{{ incident.state }}</span></td>
-    <td class="muted">{{ incident.opened_at.date() }}</td>
+    <td class="muted num">{{ incident.opened_at.date() }}</td>
   </tr>
   {% endfor %}
-</table>
+</table></div>
+{% else %}
+<p class="empty">No incidents on the register.</p>
+{% endif %}
+
+{% if demo_mode %}
+<h2>Demo controls</h2>
+<div class="card">
+  <div class="spread">
+    <div>
+      <h3>Run the scenario from scratch</h3>
+      <p class="muted" style="margin:0;max-width:62ch">Reset clears INC-0417 and INC-0442 and
+        reseeds the incident with no corrective actions on it, so you can add and claim them live.
+        Complete the training loads the records that turn a rejected claim into a verified one.</p>
+    </div>
+    <div class="row">
+      <form method="post" action="/demo/complete-training" class="inline">
+        <button class="subtle">Complete the training</button>
+      </form>
+      <form method="post" action="/demo/reset" class="inline"
+            onsubmit="return confirm('Delete INC-0417 and INC-0442 with all their actions, runs, checks and approvals?')">
+        <button class="danger">Reset demo</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <h2>New incident</h2>
 <div class="card">
   <form method="post" action="/incidents">
-    <p><input name="incident_id" placeholder="id (optional, e.g. INC-0442)">
+    <p class="row"><input name="incident_id" placeholder="id (optional, e.g. INC-0442)">
        <input name="title" placeholder="title" required size="40"></p>
-    <p><textarea name="description" placeholder="description" required rows="3" cols="70"></textarea></p>
-    <p><input name="product_id" placeholder="product id (e.g. P-2201)" required>
+    <p><textarea name="description" placeholder="what happened, and what the root cause looks like"
+                 required rows="3" style="width:100%;max-width:640px"></textarea></p>
+    <p class="row"><input name="product_id" placeholder="product id (e.g. P-2201)" required>
        <input name="line_id" placeholder="line id (e.g. L3)" required>
        <input name="sop_ids" placeholder="sop ids, comma separated"></p>
     <button>Create incident</button>

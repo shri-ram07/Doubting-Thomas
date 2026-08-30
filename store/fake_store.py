@@ -66,6 +66,9 @@ class FakeStore:
                 results.append(_load(collection, copy.deepcopy(data)))
         return results
 
+    def delete(self, collection: str, eid: str) -> bool:
+        return self._data.get(collection, {}).pop(eid, None) is not None
+
     def transaction(self, fn: Callable[[_FakeTxn], T]) -> T:
         txn = _FakeTxn(self)
         result = fn(txn)

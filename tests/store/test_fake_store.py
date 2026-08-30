@@ -113,3 +113,11 @@ def test_mutating_a_loaded_entity_does_not_leak_into_storage():
     loaded = store.get("actions", "ACT-1")
     loaded.text = "mutated locally"
     assert store.get("actions", "ACT-1").text == "t"
+
+
+def test_delete_removes_the_entity_and_reports_whether_it_existed():
+    store = FakeStore()
+    store.put("actions", make_action())
+    assert store.delete("actions", "ACT-1") is True
+    assert store.get("actions", "ACT-1") is None
+    assert store.delete("actions", "ACT-1") is False

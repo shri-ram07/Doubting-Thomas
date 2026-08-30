@@ -3,44 +3,190 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% block head %}{% endblock %}
   <title>{% block title %}Doubting Thomas{% endblock %}</title>
   <style>
-    :root { --ink:#1a2332; --muted:#5b6a80; --line:#dfe5ee; --accent:#0b57d0;
-            --ok:#0a7d33; --bad:#b3261e; --warn:#9a6a00; --bg:#f6f8fb; }
-    * { box-sizing: border-box; }
-    body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
-    header { background:#0f1b2d; color:#fff; padding:.7rem 1.2rem; display:flex; gap:1.2rem; align-items:baseline; }
-    header a { color:#cfe0ff; text-decoration:none; }
-    header .brand { font-weight:700; font-size:1.05rem; color:#fff; }
-    main { max-width: 1080px; margin: 1.2rem auto; padding: 0 1rem; }
-    h1 { font-size:1.35rem; margin:.2rem 0 .8rem; } h2 { font-size:1.05rem; margin:1.4rem 0 .5rem; }
-    table { border-collapse: collapse; width:100%; background:#fff; }
-    th, td { text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
-    th { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding: .9rem 1rem; margin:.7rem 0; }
-    .state { display:inline-block; padding:.05rem .5rem; border-radius:99px; font-size:.75rem; font-weight:600;
-             border:1px solid var(--line); background:#eef2f8; }
-    .state.VERIFIED, .state.EFFECTIVE, .state.PASS, .state.APPROVED { background:#e2f3e7; color:var(--ok); border-color:#bfe3cb; }
-    .state.REJECTED, .state.FAIL, .state.REOPENED, .state.CONTRACT_FAILED, .state.FAILED { background:#fbe6e4; color:var(--bad); border-color:#f2c4c0; }
-    .state.INCONCLUSIVE, .state.PENDING, .state.CLAIMED, .state.VERIFYING, .state.WATCHING, .state.SKIPPED { background:#fdf3dc; color:var(--warn); border-color:#eedaa6; }
-    .muted { color:var(--muted); font-size:.85rem; }
-    form.inline { display:inline-flex; gap:.4rem; align-items:center; flex-wrap:wrap; margin:.2rem 0; }
-    input, select, textarea { font:inherit; padding:.3rem .45rem; border:1px solid var(--line); border-radius:6px; }
-    button { font:inherit; padding:.35rem .8rem; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
-    button.subtle { background:#e8edf5; color:var(--ink); }
-    ul.timeline { list-style:none; padding:0; margin:0; }
-    ul.timeline li { border-left:3px solid var(--line); padding:.35rem .8rem; margin:.15rem 0; background:#fff; }
-    ul.timeline .who { color:var(--muted); font-size:.78rem; }
-    code, pre { background:#eef2f8; border-radius:5px; padding:.1rem .3rem; font-size:.85em; }
-    pre { padding:.6rem .8rem; overflow-x:auto; }
-    a { color: var(--accent); }
+    /* Instrument palette: cool paper, slate ink, gauge teal. QA semantics
+       (pass/fail/hold) are separate from the accent and never borrow it. */
+    :root{
+      --ground:#eef1f5; --surface:#fff; --sunken:#f5f7f9; --raised:#fbfcfd;
+      --ink:#131c26; --body:#33414f; --muted:#5d6c7b; --faint:#8695a3;
+      --line:#dce2e8; --line-firm:#c2ccd6;
+      --accent:#0c6a70; --accent-soft:#e0efef; --accent-line:#9dc9c9;
+      --ok:#17703f; --ok-soft:#e2f2e8; --ok-line:#a8d4ba;
+      --bad:#a8201a; --bad-soft:#fbe7e5; --bad-line:#eab6b1;
+      --hold:#8a5a00; --hold-soft:#fbf1dc; --hold-line:#e3c78a;
+      --code-bg:#131c26; --code-ink:#dce5ed;
+      --radius:4px;
+      --shadow:0 1px 2px rgba(19,28,38,.06), 0 6px 20px -14px rgba(19,28,38,.3);
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --ground:#0c1319; --surface:#141d26; --sunken:#101923; --raised:#18222d;
+        --ink:#e9f0f6; --body:#c3cfda; --muted:#93a3b2; --faint:#6d7f8f;
+        --line:#233242; --line-firm:#33475a;
+        --accent:#43aaae; --accent-soft:#11302f; --accent-line:#265a5b;
+        --ok:#5dbd86; --ok-soft:#112a1d; --ok-line:#26543a;
+        --bad:#e8887e; --bad-soft:#2f1614; --bad-line:#5e2b26;
+        --hold:#d5a24d; --hold-soft:#2a2012; --hold-line:#57431d;
+        --code-bg:#080d13; --code-ink:#cbd7e2;
+        --shadow:0 1px 2px rgba(0,0,0,.4), 0 6px 20px -14px rgba(0,0,0,.8);
+      }
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:var(--ground); color:var(--body);
+      font:15px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+      -webkit-font-smoothing:antialiased;
+    }
+    code,pre,.mono{font-family:ui-monospace,SFMono-Regular,"Cascadia Mono",Menlo,monospace}
+    a{color:var(--accent)}
+    a:hover{opacity:.8}
+    :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:2px}
+
+    /* ---- masthead ---- */
+    .top{background:var(--surface); border-bottom:1px solid var(--line)}
+    .top-in{
+      max-width:1120px; margin:0 auto; padding:.85rem 1.25rem;
+      display:flex; align-items:center; gap:1.1rem; flex-wrap:wrap;
+    }
+    .brand{
+      font-weight:700; font-size:1.02rem; letter-spacing:-.015em;
+      color:var(--ink); text-decoration:none; white-space:nowrap;
+    }
+    .brand span{color:var(--accent)}
+    .tagline{
+      color:var(--faint); font-size:.76rem; letter-spacing:.08em; text-transform:uppercase;
+      border-left:1px solid var(--line); padding-left:1.1rem;
+    }
+    .top nav{margin-left:auto; display:flex; gap:1.1rem; font-size:.88rem}
+    .top nav a{color:var(--muted); text-decoration:none; font-weight:500}
+    .top nav a:hover{color:var(--accent); opacity:1}
+
+    main{max-width:1120px; margin:0 auto; padding:1.6rem 1.25rem 4rem}
+
+    /* ---- type ---- */
+    h1{font-size:1.5rem; line-height:1.2; letter-spacing:-.022em; color:var(--ink);
+       margin:0 0 .35rem; display:flex; align-items:center; gap:.6rem; flex-wrap:wrap}
+    h2{font-size:.78rem; letter-spacing:.12em; text-transform:uppercase; color:var(--faint);
+       font-weight:600; margin:2rem 0 .7rem}
+    h3{font-size:.98rem; color:var(--ink); margin:0 0 .4rem}
+    .lede{font-size:1.02rem; color:var(--body); margin:.1rem 0 .5rem; max-width:70ch}
+    .muted{color:var(--muted); font-size:.86rem}
+    .meta{color:var(--muted); font-size:.84rem; margin:.2rem 0 1rem}
+    .meta a{color:var(--muted); text-decoration:underline; text-underline-offset:2px}
+
+    /* ---- surfaces ---- */
+    .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+          padding:1rem 1.15rem; margin:.6rem 0; box-shadow:var(--shadow)}
+    .card > :first-child{margin-top:0}
+    .card > :last-child{margin-bottom:0}
+    .card.quiet{box-shadow:none; background:var(--raised)}
+
+    /* ---- tables ---- */
+    .tw{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius);
+        background:var(--surface); box-shadow:var(--shadow)}
+    table{border-collapse:collapse; width:100%; font-size:.9rem}
+    th,td{text-align:left; padding:.6rem .8rem; border-bottom:1px solid var(--line); vertical-align:top}
+    thead th, table tr:first-child th{
+      font-size:.7rem; text-transform:uppercase; letter-spacing:.1em; color:var(--faint);
+      font-weight:600; background:var(--sunken); white-space:nowrap;
+    }
+    tbody tr:last-child td, table tr:last-child td{border-bottom:0}
+    td.num{font-variant-numeric:tabular-nums; white-space:nowrap}
+
+    /* ---- state stamps ---- */
+    .state{
+      display:inline-block; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+      font-size:.68rem; font-weight:600; letter-spacing:.09em; text-transform:uppercase;
+      padding:.16rem .5rem; border-radius:2px; white-space:nowrap;
+      border:1px solid var(--line-firm); background:var(--sunken); color:var(--muted);
+      vertical-align:.09em;
+    }
+    .state.VERIFIED,.state.EFFECTIVE,.state.PASS,.state.APPROVED,.state.SATISFIED,
+    .state.COMPLETED,.state.READY,.state.HOLD_PLACED{
+      background:var(--ok-soft); color:var(--ok); border-color:var(--ok-line)}
+    .state.REJECTED,.state.FAIL,.state.REOPENED,.state.CONTRACT_FAILED,.state.FAILED,
+    .state.NOT_SATISFIED,.state.TAINTED{
+      background:var(--bad-soft); color:var(--bad); border-color:var(--bad-line)}
+    .state.INCONCLUSIVE,.state.PENDING,.state.CLAIMED,.state.VERIFYING,.state.WATCHING,
+    .state.SKIPPED,.state.UNDETERMINED,.state.RUNNING,.state.PENDING_CONTRACT{
+      background:var(--hold-soft); color:var(--hold); border-color:var(--hold-line)}
+
+    /* ---- who did it: the alternation is the argument ---- */
+    .by{
+      display:inline-block; font-family:ui-monospace,Menlo,monospace; font-size:.62rem;
+      font-weight:600; letter-spacing:.13em; text-transform:uppercase;
+      padding:.13rem .45rem; border-radius:2px; border:1px solid currentColor;
+    }
+    .by.agent{color:var(--accent); background:var(--accent-soft)}
+    .by.code{color:var(--muted); background:var(--sunken)}
+
+    /* ---- forms ---- */
+    form.inline{display:inline-flex; gap:.45rem; align-items:center; flex-wrap:wrap; margin:0}
+    input,select,textarea{
+      font:inherit; font-size:.9rem; padding:.4rem .55rem; color:var(--ink);
+      background:var(--surface); border:1px solid var(--line-firm); border-radius:var(--radius);
+    }
+    input::placeholder,textarea::placeholder{color:var(--faint)}
+    input:focus,select:focus,textarea:focus{border-color:var(--accent); outline:none;
+      box-shadow:0 0 0 3px var(--accent-soft)}
+    button{
+      font:inherit; font-size:.88rem; font-weight:600; padding:.42rem .95rem; cursor:pointer;
+      border:1px solid var(--accent); border-radius:var(--radius);
+      background:var(--accent); color:#fff;
+    }
+    button:hover{opacity:.88}
+    button.subtle{background:var(--surface); color:var(--ink); border-color:var(--line-firm)}
+    button.danger{background:var(--bad-soft); color:var(--bad); border-color:var(--bad-line)}
+
+    /* ---- timeline ---- */
+    ul.timeline{list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:1px}
+    ul.timeline li{
+      background:var(--surface); border:1px solid var(--line); border-left:2px solid var(--line-firm);
+      padding:.55rem .85rem; font-size:.89rem;
+    }
+    ul.timeline li.hot{border-left-color:var(--bad)}
+    ul.timeline li.good{border-left-color:var(--ok)}
+    ul.timeline .who{color:var(--faint); font-size:.76rem; margin-top:.15rem}
+
+    /* ---- code ---- */
+    code{background:var(--sunken); border:1px solid var(--line); border-radius:2px;
+         padding:.02rem .28rem; font-size:.85em; color:var(--ink)}
+    pre{background:var(--code-bg); color:var(--code-ink); border-radius:var(--radius);
+        padding:.75rem .9rem; overflow-x:auto; font-size:.82rem; line-height:1.55}
+    pre code{background:none; border:0; color:inherit; padding:0}
+
+    details{margin:.4rem 0}
+    summary{cursor:pointer; color:var(--muted); font-size:.84rem; user-select:none}
+    summary:hover{color:var(--accent)}
+
+    .banner{
+      display:flex; gap:.9rem; align-items:flex-start; padding:.8rem 1rem; border-radius:var(--radius);
+      border:1px solid var(--hold-line); background:var(--hold-soft); color:var(--hold);
+      font-size:.9rem; margin:.6rem 0;
+    }
+    .banner.working{border-color:var(--accent-line); background:var(--accent-soft); color:var(--accent)}
+    .pulse{width:8px; height:8px; border-radius:50%; background:currentColor; margin-top:.45rem;
+           flex:none; animation:pulse 1.4s ease-in-out infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+    @media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+
+    .row{display:flex; gap:.6rem; align-items:center; flex-wrap:wrap}
+    .spread{display:flex; gap:1rem; align-items:baseline; justify-content:space-between; flex-wrap:wrap}
+    .empty{color:var(--faint); font-size:.88rem; padding:.9rem 0}
   </style>
 </head>
 <body>
-<header>
-  <a class="brand" href="/">Doubting Thomas</a>
-  <span class="muted">every closure is an unproven claim</span>
-  <a href="/agents">Agents</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/">Doubting<span>&nbsp;Thomas</span></a>
+    <span class="tagline">Every closure is an unproven claim</span>
+    <nav>
+      <a href="/">Register</a>
+      <a href="/agents">Agents</a>
+    </nav>
+  </div>
 </header>
 <main>
 {% block content %}{% endblock %}

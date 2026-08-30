@@ -8,6 +8,10 @@ REGION="${REGION:-us-central1}"
 SERVICE="${SERVICE:-thomas}"
 RUN_SA="${RUN_SA:-thomas-run@${PROJECT_ID}.iam.gserviceaccount.com}"
 
+# --set-env-vars replaces the whole set, so every var the running service needs must be
+# listed here. UI_USER in particular: dropping it silently disables the UI's basic auth,
+# and the service is reachable by allUsers.
+
 gcloud config set project "${PROJECT_ID}"
 
 # Model boundary: Gemini Developer API key (default) or Vertex AI. Model ids come from
@@ -32,7 +36,7 @@ gcloud run deploy "${SERVICE}" \
   --max-instances 3 \
   --memory 1Gi \
   --allow-unauthenticated \
-  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},GOOGLE_CLOUD_MODEL_LOCATION=${MODEL_LOCATION:-${REGION}},GOOGLE_GENAI_USE_VERTEXAI=${USE_VERTEXAI},SYNC_JOBS=false,DEMO_MODE=true,TASKS_QUEUE=${QUEUE:-thomas-jobs},TASKS_SERVICE_ACCOUNT=${RUN_SA},ENABLE_TRACING=true${MODEL_ENV}" \
+  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},GOOGLE_CLOUD_MODEL_LOCATION=${MODEL_LOCATION:-${REGION}},GOOGLE_GENAI_USE_VERTEXAI=${USE_VERTEXAI},SYNC_JOBS=false,DEMO_MODE=true,TASKS_QUEUE=${QUEUE:-thomas-jobs},TASKS_SERVICE_ACCOUNT=${RUN_SA},ENABLE_TRACING=true,UI_USER=${UI_USER:-judge}${MODEL_ENV}" \
   --set-secrets "JOB_SECRET=thomas-job-secret:latest,SLACK_WEBHOOK_URL=thomas-slack-webhook:latest,UI_PASSWORD=thomas-ui-password:latest${KEY_SECRET}"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE}" --region "${REGION}" --format 'value(status.url)')"
@@ -42,4 +46,4 @@ echo "Service URL: ${SERVICE_URL}"
 gcloud run services update "${SERVICE}" --region "${REGION}" \
   --update-env-vars "SERVICE_URL=${SERVICE_URL}"
 
-echo "Deployed. UI: ${SERVICE_URL}  (set UI_USER env var too if you want basic auth)"
+echo "Deployed. UI: ${SERVICE_URL}  (login ${UI_USER:-judge} / thomas-ui-password secret)"

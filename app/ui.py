@@ -69,6 +69,7 @@ async def home(request: Request):
             "incidents": incidents,
             "inconclusive_actions": inconclusive,
             "pending_approvals": pending_approvals,
+            "demo_mode": get_settings().demo_mode,
         },
     )
 
@@ -335,7 +336,13 @@ async def run_page(request: Request, claim_id: str, format: str = "json"):
     if run is None:
         raise HTTPException(status_code=404, detail="unknown run")
     if format == "html":
-        return templates.TemplateResponse(request, "run.html", {"run": run})
+        fetched = {rid for call in run.tool_calls for rid in call.record_ids}
+        cited = {rid for r in run.reports for f in r.findings for rid in f.record_ids}
+        return templates.TemplateResponse(
+            request,
+            "run.html",
+            {"run": run, "fetched_count": len(fetched), "cited_count": len(cited)},
+        )
     return JSONResponse(run.model_dump(mode="json"))
 
 

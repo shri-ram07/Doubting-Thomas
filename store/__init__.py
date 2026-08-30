@@ -34,6 +34,9 @@ class Store(Protocol):
     def list(self, collection: str, **filters: Any) -> list[Entity]:
         """Equality filters on top-level fields."""
 
+    def delete(self, collection: str, entity_id: str) -> bool:
+        """Remove one entity. Returns True if it existed. Demo reset only."""
+
     def transaction(self, fn: Callable[[StoreTxn], T]) -> T: ...
 
     def append_event(self, event: Event) -> Event: ...

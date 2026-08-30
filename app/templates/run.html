@@ -1,66 +1,230 @@
 {% extends "base.html" %}
 {% block title %}Run {{ run.claim_id }} — Doubting Thomas{% endblock %}
+{% block head %}
+  {% if run.state == "RUNNING" %}<meta http-equiv="refresh" content="5">{% endif %}
+  <style>
+    .chain{display:flex; flex-direction:column; gap:0; margin:.5rem 0 0; counter-reset:stage}
+    .stage{
+      position:relative; background:var(--surface); border:1px solid var(--line);
+      border-radius:var(--radius); padding:1rem 1.15rem 1.05rem 3.4rem; margin-bottom:2px;
+      box-shadow:var(--shadow);
+    }
+    .stage::before{
+      counter-increment:stage; content:counter(stage);
+      position:absolute; left:1rem; top:1.02rem; width:1.5rem; height:1.5rem;
+      display:flex; align-items:center; justify-content:center;
+      font-family:ui-monospace,Menlo,monospace; font-size:.72rem; font-weight:600;
+      border-radius:50%; border:1px solid var(--line-firm); color:var(--muted);
+      background:var(--sunken);
+    }
+    .stage.is-code::before{border-color:var(--line-firm)}
+    .stage.is-agent::before{border-color:var(--accent-line); color:var(--accent);
+                            background:var(--accent-soft)}
+    /* the connector that makes it read as a chain */
+    .stage::after{
+      content:""; position:absolute; left:1.72rem; top:2.6rem; bottom:-2px; width:1px;
+      background:var(--line);
+    }
+    .stage:last-child::after{display:none}
+    .stage-head{display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:.5rem}
+    .stage-head h3{margin:0; font-size:.98rem}
+    .stage-note{color:var(--muted); font-size:.86rem; margin:0 0 .5rem}
+    .stage.downgrade{border-color:var(--bad-line); background:var(--bad-soft)}
+    .stage.inert{opacity:.62}
+    .verdict-final{border-width:2px; border-color:var(--line-firm)}
+    .verdict-final.VERIFIED{border-color:var(--ok-line); background:var(--ok-soft)}
+    .verdict-final.REJECTED{border-color:var(--bad-line); background:var(--bad-soft)}
+    .verdict-final.INCONCLUSIVE{border-color:var(--hold-line); background:var(--hold-soft)}
+    .gaps{margin:.5rem 0 0; padding-left:1.1rem; font-size:.9rem}
+    .gaps li{margin:.2rem 0}
+    .ids{font-family:ui-monospace,Menlo,monospace; font-size:.78rem; color:var(--muted);
+         word-break:break-word}
+    .tally{display:flex; gap:1.6rem; flex-wrap:wrap; margin:.2rem 0 .6rem}
+    .tally div{font-size:.84rem; color:var(--muted)}
+    .tally b{display:block; font-size:1.15rem; color:var(--ink); font-variant-numeric:tabular-nums;
+             font-weight:600; line-height:1.3}
+  </style>
+{% endblock %}
 {% block content %}
+
+{% set skipped = "ADJUDICATOR_SKIPPED" in run.overrides or "ADJUDICATOR_FAILED" in run.overrides %}
+{% set tainted = "CITATION_INTEGRITY" in run.overrides %}
+{% set guarded_down = "ADJUDICATOR_DISAGREEMENT" in run.overrides %}
+
 <h1>Verification run <code>{{ run.claim_id }}</code>
   <span class="state {{ run.state }}">{{ run.state }}</span></h1>
-<p class="muted">Action <a href="/actions/{{ run.action_id }}">{{ run.action_id }}</a>
+<p class="meta">Action <a href="/actions/{{ run.action_id }}">{{ run.action_id }}</a>
   · incident <a href="/incidents/{{ run.incident_id }}">{{ run.incident_id }}</a>
-  · started {{ run.started_at }} · finished {{ run.finished_at }}
+  {% if run.started_at %} · started {{ run.started_at.strftime("%H:%M:%S") }}{% endif %}
+  {% if run.finished_at %} · finished {{ run.finished_at.strftime("%H:%M:%S") }}{% endif %}
   · <a href="/runs/{{ run.claim_id }}">raw json</a></p>
-{% if run.error %}<div class="card"><strong>Error:</strong> {{ run.error }}</div>{% endif %}
 
-{% if run.verdict %}
-<div class="card">
-  <p><span class="state {{ run.verdict.decision }}">{{ run.verdict.decision }}</span>
-    {% if run.overrides %} · overrides: <code>{{ run.overrides|join(", ") }}</code>{% endif %}</p>
-  <p>{{ run.verdict.rationale }}</p>
-  {% if run.verdict.gaps_for_owner %}
-  <ul>{% for gap in run.verdict.gaps_for_owner %}<li>{{ gap }}</li>{% endfor %}</ul>
-  {% endif %}
-</div>
+{% if run.state == "RUNNING" %}
+<div class="banner working"><span class="pulse"></span>
+  <span>Investigating the evidence now. This page refreshes itself every 5 seconds.</span></div>
 {% endif %}
+{% if run.error %}<div class="banner"><span></span><span>{{ run.error }}</span></div>{% endif %}
 
-<h2>Investigator reports</h2>
-{% for report in run.reports %}
-<div class="card">
-  <p><strong>{{ report.requirement_id }}</strong> ({{ report.investigator }})
-    <span class="state {{ report.status }}">{{ report.status }}</span></p>
-  <p class="muted">{{ report.summary }}</p>
-  {% if report.findings %}
-  <table><tr><th>Finding</th><th>Statement</th><th>Cited records</th></tr>
-  {% for finding in report.findings %}
-  <tr><td>{{ finding.finding_id }}</td><td>{{ finding.statement }}</td>
-      <td><code>{{ finding.record_ids|join(", ") }}</code></td></tr>
-  {% endfor %}</table>
+<h2>How this verdict was reached</h2>
+<p class="muted" style="max-width:72ch;margin:0 0 .8rem">
+  The stages marked <span class="by code">Code</span> are deterministic — no model runs inside
+  them, and each can only ever weaken the verdict, never strengthen it. A model proposes;
+  code disposes.</p>
+
+<div class="chain">
+
+  <!-- 1 -->
+  <div class="stage is-agent">
+    <div class="stage-head"><h3>What would count as proof</h3>
+      <span class="by agent">Agent</span><span class="muted">planner_action</span></div>
+    <p class="stage-note">The free-text action was turned into requirements before anyone could
+      claim it, so the bar was set independently of the claim.</p>
+    {% for req in run.contract_snapshot.requirements %}
+    <div class="card quiet">
+      <div class="row"><strong>{{ req.requirement_id }}</strong>
+        <span class="state">{{ req.investigator }}</span></div>
+      <p style="margin:.35rem 0 .3rem">{{ req.description }}</p>
+      <p class="muted" style="margin:0"><strong>Satisfied when:</strong> {{ req.acceptance }}</p>
+      <details><summary>Typed parameters</summary>
+        <pre><code>{{ req.params.model_dump_json(indent=2) }}</code></pre></details>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- 2 -->
+  <div class="stage is-agent">
+    <div class="stage-head"><h3>Evidence fetched</h3>
+      <span class="by agent">Agent</span><span class="muted">read-only queries</span></div>
+    <div class="tally">
+      <div><b>{{ run.tool_calls|length }}</b>tool calls</div>
+      <div><b>{{ fetched_count }}</b>records returned</div>
+      <div><b>{{ run.tool_calls|sum(attribute="ms") }}</b>ms in queries</div>
+    </div>
+    <div class="tw"><table>
+      <tr><th>Agent</th><th>Tool</th><th>Arguments</th><th>Records</th><th>ms</th></tr>
+      {% for call in run.tool_calls %}
+      <tr><td class="muted">{{ call.agent }}</td><td><code>{{ call.tool }}</code></td>
+        <td class="muted"><code>{{ call.args }}</code></td>
+        <td class="num">{{ call.record_ids|length }}</td>
+        <td class="num">{{ call.ms }}</td></tr>
+      {% endfor %}
+    </table></div>
+  </div>
+
+  <!-- 3 -->
+  <div class="stage is-agent">
+    <div class="stage-head"><h3>What the evidence showed</h3>
+      <span class="by agent">Agent</span><span class="muted">investigators, in parallel</span></div>
+    <p class="stage-note">Each investigator accounts for every subject in scope and cites the
+      record IDs behind each statement. It reports facts; it does not decide the action.</p>
+    {% for report in run.reports %}
+    <div class="card quiet">
+      <div class="row"><strong>{{ report.requirement_id }}</strong>
+        <span class="muted">investigator_{{ report.investigator }}</span>
+        <span class="state {{ report.status }}">{{ report.status }}</span></div>
+      <p style="margin:.4rem 0 .5rem">{{ report.summary }}</p>
+      {% if report.gaps %}
+      <strong style="font-size:.88rem">Gaps found</strong>
+      <ul class="gaps">
+        {% for gap in report.gaps %}
+        <li>{{ gap.description }}
+          {% if gap.subject_ids %}<br><span class="ids">{{ gap.subject_ids|join(", ") }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if report.findings %}
+      <details><summary>{{ report.findings|length }} findings, each with its cited records</summary>
+        <div class="tw" style="margin-top:.4rem"><table>
+          <tr><th>Finding</th><th>Statement</th><th>Cited records</th></tr>
+          {% for f in report.findings %}
+          <tr><td class="mono">{{ f.finding_id }}</td><td>{{ f.statement }}</td>
+              <td class="ids">{{ f.record_ids|join(", ") }}</td></tr>
+          {% endfor %}
+        </table></div>
+      </details>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- 4 -->
+  <div class="stage is-code {% if tainted %}downgrade{% endif %}">
+    <div class="stage-head"><h3>Citation integrity</h3>
+      <span class="by code">Code</span><span class="muted">domain/citations.py</span></div>
+    {% if tainted %}
+    <p class="stage-note"><strong>Violation.</strong> Findings cited records that were never
+      returned by any tool call in this run. Those findings were dropped and their report marked
+      TAINTED.</p>
+    {% else %}
+    <p class="stage-note">Every cited record was checked against the records actually returned by
+      this run's tool calls. An agent cannot cite evidence it never fetched.</p>
+    {% endif %}
+    <div class="tally">
+      <div><b>{{ fetched_count }}</b>fetched</div>
+      <div><b>{{ cited_count }}</b>cited</div>
+      <div><b>{% if tainted %}✗{% else %}✓{% endif %}</b>all resolve</div>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <div class="stage is-agent {% if skipped %}inert{% endif %}">
+    <div class="stage-head"><h3>Adjudication</h3>
+      <span class="by agent">Agent</span><span class="muted">adjudicator — no tools</span></div>
+    {% if skipped %}
+    <p class="stage-note"><strong>Skipped.</strong> The evidence was incomplete, so the verdict was
+      decided deterministically and the adjudicator was never asked
+      (<code>{{ run.overrides|join(", ") }}</code>).</p>
+    {% elif run.verdict %}
+    <p class="stage-note">Sees only the contract and the reports above — it cannot fetch anything.
+      VERIFIED requires every report to be SATISFIED.</p>
+    <p style="margin:.2rem 0 .4rem">{{ run.verdict.rationale }}</p>
+    <p class="muted" style="margin:0">Confidence {{ "%.0f%%"|format(run.verdict.confidence * 100) }}
+      {% if run.verdict.cited_finding_ids %}· rests on
+      <span class="ids">{{ run.verdict.cited_finding_ids|join(", ") }}</span>{% endif %}</p>
+    {% else %}
+    <p class="stage-note">Not reached yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- 6 -->
+  <div class="stage is-code {% if guarded_down %}downgrade{% endif %}">
+    <div class="stage-head"><h3>Policy guard</h3>
+      <span class="by code">Code</span><span class="muted">workflows/verify.py</span></div>
+    {% if guarded_down %}
+    <p class="stage-note"><strong>Overridden.</strong> The adjudicator returned VERIFIED while a
+      requirement was not satisfied. The verdict was downgraded to INCONCLUSIVE and sent to a human
+      (<code>ADJUDICATOR_DISAGREEMENT</code>).</p>
+    {% else %}
+    <p class="stage-note">Independently of what the model said, the decision was re-checked against
+      the reports. A VERIFIED not backed by satisfied requirements cannot get through, and cited
+      findings that do not exist are stripped.</p>
+    {% endif %}
+  </div>
+
+  <!-- 7 -->
+  {% if run.verdict %}
+  <div class="stage is-code verdict-final {{ run.verdict.decision }}">
+    <div class="stage-head"><h3>Verdict</h3>
+      <span class="by code">Code</span>
+      <span class="state {{ run.verdict.decision }}">{{ run.verdict.decision }}</span>
+      {% if run.overrides %}<span class="muted">overrides:
+        <code>{{ run.overrides|join(", ") }}</code></span>{% endif %}</div>
+    {% if run.verdict.gaps_for_owner %}
+    <strong style="font-size:.88rem">The owner must fix these before reclaiming</strong>
+    <ul class="gaps">{% for gap in run.verdict.gaps_for_owner %}<li>{{ gap }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
   {% endif %}
-  {% if report.gaps %}
-  <p><strong>Gaps</strong></p>
-  <ul>{% for gap in report.gaps %}
-    <li>{{ gap.description }}
-      {% if gap.subject_ids %}— subjects <code>{{ gap.subject_ids|join(", ") }}</code>{% endif %}
-      {% if gap.record_ids %}— records <code>{{ gap.record_ids|join(", ") }}</code>{% endif %}</li>
-  {% endfor %}</ul>
-  {% endif %}
+
 </div>
-{% endfor %}
-
-<h2>Tool calls</h2>
-<table>
-  <tr><th>Agent</th><th>Tool</th><th>Args</th><th>Records</th><th>ms</th></tr>
-  {% for call in run.tool_calls %}
-  <tr><td>{{ call.agent }}</td><td><code>{{ call.tool }}</code></td>
-      <td class="muted"><code>{{ call.args }}</code></td>
-      <td class="muted">{{ call.record_ids|length }}: <code>{{ call.record_ids[:8]|join(", ") }}{% if call.record_ids|length > 8 %}…{% endif %}</code></td>
-      <td>{{ call.ms }}</td></tr>
-  {% endfor %}
-</table>
 
 <h2>Token usage</h2>
-<table>
-  <tr><th>Model</th><th>Input tokens</th><th>Output tokens</th><th>Calls</th></tr>
-  {% for model, numbers in run.usage.items() %}
-  <tr><td><code>{{ model }}</code></td><td>{{ numbers.input_tokens }}</td>
-      <td>{{ numbers.output_tokens }}</td><td>{{ numbers.calls }}</td></tr>
+<div class="tw"><table>
+  <tr><th>Model</th><th>Input</th><th>Output</th><th>Calls</th></tr>
+  {% for model, n in run.usage.items() %}
+  <tr><td><code>{{ model }}</code></td><td class="num">{{ n.input_tokens }}</td>
+      <td class="num">{{ n.output_tokens }}</td><td class="num">{{ n.calls }}</td></tr>
   {% endfor %}
-</table>
+</table></div>
 {% endblock %}

@@ -1,64 +1,90 @@
 {% extends "base.html" %}
 {% block title %}{{ incident.incident_id }} — Doubting Thomas{% endblock %}
+{% block head %}
+  {% if incident.plan_status == "PENDING" or actions|selectattr("state", "in",
+       ["CLAIMED", "VERIFYING", "PENDING_CONTRACT"])|list %}
+  <meta http-equiv="refresh" content="5">
+  {% endif %}
+{% endblock %}
 {% block content %}
-<h1>{{ incident.incident_id }}: {{ incident.title }}
+<h1>{{ incident.incident_id }}
   <span class="state {{ incident.state }}">{{ incident.state }}</span></h1>
-<p>{{ incident.description }}</p>
-<p class="muted">Product {{ incident.product_id }} · line {{ incident.line_id }} ·
+<p class="lede">{{ incident.title }}</p>
+<p style="max-width:72ch">{{ incident.description }}</p>
+<p class="meta">Product {{ incident.product_id }} · line {{ incident.line_id }} ·
   SOPs {{ incident.sop_ids|join(", ") }} · opened {{ incident.opened_at.date() }}
   {% if incident.linked_incident_ids %} · linked:
     {% for lid in incident.linked_incident_ids %}<a href="/incidents/{{ lid }}">{{ lid }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
   {% endif %}</p>
 
 {% if incident.reopen %}
-<div class="card"><strong>Reopened:</strong> {{ incident.reopen.reason }} at {{ incident.reopen.at }}
-  <pre>{{ incident.reopen.detail | tojson(indent=2) }}</pre></div>
+<div class="banner">
+  <span></span>
+  <span><strong>Reopened — {{ incident.reopen.reason }}.</strong>
+    {{ incident.reopen.detail.get("detail", "") }}</span>
+</div>
 {% endif %}
 
 {% if incident.plan %}
-<div class="card"><strong>Effectiveness plan</strong> ({{ incident.plan_status }}):
-  watch <code>{{ incident.plan.effectiveness.metric }}</code> for
-  {{ incident.plan.effectiveness.scope.product_id }},
-  baseline {{ incident.plan.effectiveness.baseline_days }}d,
-  windows {{ incident.plan.effectiveness.windows|join("/") }}d.
-  <div class="muted">{{ incident.plan.rationale }}</div></div>
+<div class="card quiet">
+  <div class="row"><strong>Effectiveness plan</strong>
+    <span class="state {{ incident.plan_status }}">{{ incident.plan_status }}</span></div>
+  <p style="margin:.35rem 0 .25rem">Watch <code>{{ incident.plan.effectiveness.metric }}</code>
+    for {{ incident.plan.effectiveness.scope.product_id }},
+    baseline {{ incident.plan.effectiveness.baseline_days }} days,
+    checks at {{ incident.plan.effectiveness.windows|join(" / ") }} days.</p>
+  <p class="muted" style="margin:0">{{ incident.plan.rationale }}</p>
+</div>
 {% else %}
 <p class="muted">Effectiveness plan: {{ incident.plan_status }}</p>
 {% endif %}
 
 <h2>Corrective actions</h2>
-<table>
-  <tr><th>Action</th><th>Text</th><th>Owner</th><th>State</th></tr>
+{% if actions %}
+<div class="tw"><table>
+  <tr><th>Action</th><th>What was promised</th><th>Owner</th><th>State</th></tr>
   {% for action in actions %}
   <tr>
     <td><a href="/actions/{{ action.action_id }}">{{ action.action_id }}</a></td>
     <td>{{ action.text }}</td>
-    <td>{{ action.owner }}</td>
+    <td class="muted">{{ action.owner }}</td>
     <td><span class="state {{ action.state }}">{{ action.state }}</span></td>
   </tr>
   {% endfor %}
-</table>
+</table></div>
+{% else %}
+<p class="empty">No corrective actions yet. Add the first one below.</p>
+{% endif %}
+
 <div class="card">
-  <form method="post" action="/incidents/{{ incident.incident_id }}/actions" class="inline">
-    <input name="action_id" placeholder="id (optional)">
-    <input name="text" placeholder="corrective action text" required size="45">
-    <input name="owner" placeholder="owner" required>
-    <button>Add action</button>
+  <form method="post" action="/incidents/{{ incident.incident_id }}/actions">
+    <p class="row">
+      <input name="action_id" placeholder="id (optional)">
+      <input name="text" placeholder="what will be done about it" required size="52">
+      <input name="owner" placeholder="owner">
+      <button>Add action</button>
+    </p>
+    <p class="muted" style="margin:0">Written as free text. A planner agent turns it into a
+      checkable evidence contract before it can be claimed.</p>
   </form>
 </div>
 
 <h2>Effectiveness checks</h2>
 {% if checks %}
-<table>
-  <tr><th>Window</th><th>State</th><th>Detail</th></tr>
+<div class="tw"><table>
+  <tr><th>Window</th><th>Result</th><th>Numbers</th></tr>
   {% for check in checks %}
-  <tr><td>day {{ check.window_days }}</td>
+  <tr><td class="num">day {{ check.window_days }}</td>
       <td><span class="state {{ check.state }}">{{ check.state }}</span></td>
       <td class="muted">{{ check.result_detail }}</td></tr>
   {% endfor %}
-</table>
-{% else %}<p class="muted">No checks run yet.</p>{% endif %}
-<form method="post" action="/incidents/{{ incident.incident_id }}/simulate-check" class="inline">
+</table></div>
+{% else %}
+<p class="empty">No checks run yet. Verified actions start a watch; the buttons below jump the
+  clock forward.</p>
+{% endif %}
+<form method="post" action="/incidents/{{ incident.incident_id }}/simulate-check" class="inline"
+      style="margin-top:.6rem">
   <select name="window_days"><option>30</option><option>60</option><option>90</option></select>
   <button class="subtle">Simulate day-N check</button>
 </form>
@@ -67,14 +93,19 @@
 <h2>Approvals</h2>
 {% for approval in approvals %}
 <div class="card">
-  <p><strong>{{ approval.approval_id }}</strong>
+  <div class="row"><strong>{{ approval.approval_id }}</strong>
     <span class="state {{ approval.state }}">{{ approval.state }}</span>
-    {% if approval.decided_by %}<span class="muted">by {{ approval.decided_by }} — {{ approval.note }}</span>{% endif %}</p>
-  <p>{{ approval.proposal.summary }}</p>
-  <ul>{% for pa in approval.proposal.proposed_actions %}<li>{{ pa }}</li>{% endfor %}</ul>
-  <p><strong>Hold:</strong> {% if approval.proposal.hold.recommended %}recommended — {{ approval.proposal.hold.scope }}{% else %}not recommended{% endif %}
+    {% if approval.decided_by %}<span class="muted">by {{ approval.decided_by }}
+      — {{ approval.note }}</span>{% endif %}</div>
+  <p style="margin:.5rem 0 .3rem">{{ approval.proposal.summary }}</p>
+  <ul style="margin:.2rem 0 .5rem; padding-left:1.1rem">
+    {% for pa in approval.proposal.proposed_actions %}<li>{{ pa }}</li>{% endfor %}
+  </ul>
+  <p style="margin:0 0 .2rem"><strong>Hold:</strong>
+    {% if approval.proposal.hold.recommended %}recommended — {{ approval.proposal.hold.scope }}
+    {% else %}not recommended{% endif %}
     <span class="muted">({{ approval.proposal.hold.rationale }})</span></p>
-  <p class="muted">Risk: {{ approval.proposal.risk_statement }}</p>
+  <p class="muted" style="margin:0 0 .6rem">Risk: {{ approval.proposal.risk_statement }}</p>
   {% if approval.state == "PENDING" %}
   <form method="post" action="/approvals/{{ approval.approval_id }}/decide" class="inline">
     <select name="decision"><option>APPROVED</option><option>REJECTED</option></select>
@@ -90,10 +121,10 @@
 <h2>Timeline</h2>
 <ul class="timeline">
   {% for event in events %}
-  <li>
+  <li class="{% if event.type in ('VERDICT_ISSUED', 'CHECK_FAILED', 'INCIDENT_REOPENED', 'VERDICT_OVERRIDDEN', 'HOLD_PLACED') %}hot{% elif event.type in ('CHECK_PASSED', 'WATCH_STARTED', 'APPROVAL_DECIDED') %}good{% endif %}">
     <span class="state">{{ event.type }}</span> {{ event.summary }}
-    <div class="who">{{ event.at }} · {{ event.actor }}
-      {% if event.run_id %}· <a href="/runs/{{ event.run_id }}?format=html">run</a>{% endif %}
+    <div class="who">{{ event.at.strftime("%Y-%m-%d %H:%M:%S") }} · {{ event.actor }}
+      {% if event.run_id %}· <a href="/runs/{{ event.run_id }}?format=html">decision chain</a>{% endif %}
       {% if event.notified_at %}· notified{% endif %}</div>
   </li>
   {% endfor %}

@@ -81,6 +81,12 @@ class FirestoreStore:
             query = query.where(filter=FieldFilter(field, "==", stored_value))
         return [_load(collection, snap.to_dict()) for snap in query.stream()]
 
+    def delete(self, collection: str, eid: str) -> bool:
+        ref = self._client.collection(collection).document(eid)
+        existed = ref.get().exists
+        ref.delete()
+        return existed
+
     def transaction(self, fn: Callable[[_FsTxn], T]) -> T:
         transaction = self._client.transaction()
 

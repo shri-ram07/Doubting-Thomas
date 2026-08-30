@@ -9,6 +9,7 @@ COPY evidence ./evidence
 COPY agents ./agents
 COPY workflows ./workflows
 COPY infra ./infra
+COPY scripts ./scripts
 RUN pip install --no-cache-dir .[tracing]
 
 ENV PORT=8080

@@ -1,17 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Agents — Doubting Thomas{% endblock %}
+{% block head %}
+<style>
+  .agents{display:grid; gap:2px; grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+  .agent{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+         padding:1rem 1.1rem; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:.4rem}
+  .agent .name{font-weight:600; color:var(--ink); font-family:ui-monospace,Menlo,monospace;
+               font-size:.92rem}
+  .agent dl{margin:.2rem 0 0; display:grid; grid-template-columns:auto 1fr; gap:.25rem .7rem;
+            font-size:.82rem}
+  .agent dt{color:var(--faint); text-transform:uppercase; letter-spacing:.08em; font-size:.66rem;
+            padding-top:.15rem}
+  .agent dd{margin:0; color:var(--body)}
+</style>
+{% endblock %}
 {% block content %}
 <h1>Agent registry</h1>
-<p class="muted">Every LLM boundary in the system. Control flow is code; each agent returns one
-typed object, validated and cross-checked (citations, policy guard) before it can affect state.
-No agent has a write tool.</p>
-{% for agent in agents %}
-<div class="card">
-  <p><strong>{{ agent.name }}</strong> <span class="muted">v{{ agent.version }}</span>
-    · model <code>{{ agent.model }}</code></p>
-  <p>{{ agent.purpose }}</p>
-  <p class="muted">Tools: {% if agent.tools %}<code>{{ agent.tools|join(", ") }}</code>{% else %}none{% endif %}
-    · Data scope: {{ agent.data_scope }} · Output: <code>{{ agent.output }}</code></p>
+<p class="lede">Every LLM boundary in the system, and what each one is allowed to touch.</p>
+<p class="muted" style="max-width:72ch">Control flow is code. Each agent returns one typed object
+  that is validated and cross-checked — citation integrity, then a policy guard — before it can
+  affect any state. <strong>No agent has a write tool</strong>, and the five with no tools at all
+  are handed their context by code.</p>
+
+<div class="agents">
+  {% for agent in agents %}
+  <div class="agent">
+    <div class="row">
+      <span class="name">{{ agent.name }}</span>
+      <span class="muted">v{{ agent.version }}</span>
+      <span class="by {% if agent.tools %}agent{% else %}code{% endif %}">
+        {% if agent.tools %}{{ agent.tools|length }} read tools{% else %}no tools{% endif %}</span>
+    </div>
+    <p style="margin:0">{{ agent.purpose }}</p>
+    <dl>
+      <dt>Model</dt><dd><code>{{ agent.model }}</code></dd>
+      <dt>Reads</dt><dd>{{ agent.data_scope }}</dd>
+      <dt>Returns</dt><dd><code>{{ agent.output }}</code></dd>
+      {% if agent.tools %}
+      <dt>Tools</dt><dd><code>{{ agent.tools|join(", ") }}</code></dd>
+      {% endif %}
+    </dl>
+  </div>
+  {% endfor %}
 </div>
-{% endfor %}
 {% endblock %}

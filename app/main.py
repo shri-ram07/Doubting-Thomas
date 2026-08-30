@@ -47,10 +47,15 @@ def create_app() -> FastAPI:
         setup_tracing(settings.google_cloud_project)
     application = FastAPI(title="Doubting Thomas")
 
+    from fastapi import Depends
+
+    from app.demo import router as demo_router
     from app.jobs import router as jobs_router
-    from app.ui import router as ui_router
+    from app.ui import require_ui_auth, router as ui_router
 
     application.include_router(jobs_router)
+    # Demo controls sit behind the same login as the UI; they 404 unless DEMO_MODE.
+    application.include_router(demo_router, dependencies=[Depends(require_ui_auth)])
     application.include_router(ui_router)
     return application
 
