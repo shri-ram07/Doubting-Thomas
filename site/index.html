@@ -387,6 +387,88 @@ python -m uvicorn app.main:app --port 8000</pre>
 
 <section>
   <div class="wrap">
+    <h2>Recording the video</h2>
+    <p class="sub">A single continuous take, about eight minutes. Every wait below is measured, not estimated &mdash; the machine works for three minutes forty in total, and the rest is you talking.</p>
+
+    <h3>Before you hit record</h3>
+    <p style="font-size:15px;max-width:64ch">Three commands. The last one leaves the register holding INC-0417 with <em>no actions on it yet</em>, which is your blank canvas.</p>
+<pre><span class="c"># 1. evidence data, anchored to today</span>
+python scripts/seed_bigquery.py --phase 1
+
+<span class="c"># 2. serve the UI</span>
+<b>export</b> GOOGLE_API_KEY=$(grep '^GOOGLE_API_KEY=' .env | cut -d= -f2-)
+python -m uvicorn app.main:app --port 8000
+
+<span class="c"># 3. in a second terminal: wipe the register, seed the incident only</span>
+python - &lt;&lt;'PY'
+import asyncio, sys; sys.path.insert(0, '.')
+from datetime import timedelta
+import store as sp
+from store.firestore_store import FirestoreStore
+sp.use_store(FirestoreStore())
+from scripts.demo import reset
+from domain.models import Incident
+from infra.clock import now
+from workflows.plan import derive_incident_plan
+from workflows.recurrence import check_recurrence
+s = sp.get_store(); reset(s)
+s.put("incidents", Incident(
+    incident_id="INC-0417",
+    title="Luer connector disconnections on Cardio-Set 12",
+    description=("14 customer complaints: luer connectors disconnecting from "
+                 "Cardio-Set 12 (P-2201) tubing during use. Root cause: worn torque "
+                 "driver on line L3 and night-shift operators skipping the torque "
+                 "verification step."),
+    product_id="P-2201", line_id="L3", sop_ids=["SOP-117"],
+    opened_at=now() - timedelta(days=100)))
+asyncio.run(derive_incident_plan("INC-0417"))
+asyncio.run(check_recurrence("INC-0417"))
+print("ready")
+PY</pre>
+    <p style="font-size:14.5px;color:var(--muted);max-width:64ch">The incident has to be seeded rather than typed into the UI, because its opened date must be 100 days back for the complaint baseline to have history. Everything after this point you do on camera.</p>
+
+    <h3 style="margin-top:34px">Have these open</h3>
+    <ul class="plain">
+      <li>Browser tab 1 &mdash; <code>localhost:8000</code>, the register</li>
+      <li>Browser tab 2 &mdash; <code>localhost:8000/agents</code>, for the closing shot</li>
+      <li>A terminal, visible, for the one command you run mid-take</li>
+      <li>A scratch file with the two action texts, ready to paste</li>
+    </ul>
+
+    <h3 style="margin-top:34px">The take</h3>
+    <div class="scroll" style="margin-top:14px">
+      <table>
+        <thead><tr><th>Time</th><th>Do this</th><th>Wait</th><th>Say roughly this</th></tr></thead>
+        <tbody>
+          <tr><td class="num">0:00</td><td>Register open on INC-0417</td><td class="num">&mdash;</td><td>"A medical device plant. Fourteen complaints that connectors are falling off IV tubing. Two things have to happen, and today the only thing standing between them and a closed file is somebody's word."</td></tr>
+          <tr><td class="num">0:30</td><td>Open INC-0417, paste action 1, owner <code>dana</code>, <b>Add action</b></td><td class="num">19s</td><td>"Free text in, the way a quality engineer actually writes it. A model is turning that sentence into something checkable."</td></tr>
+          <tr><td class="num">1:00</td><td>Open ACT-0417-1, read the evidence contract aloud</td><td class="num">&mdash;</td><td>"It decided what would count as proof: every active night-shift operator on Line 3, trained on revision C or later. That's the bar it will hold the claim to."</td></tr>
+          <tr><td class="num">1:30</td><td>Type <code>dana</code>, click <b>Mark complete (claim)</b></td><td class="num">59s</td><td>"This is the moment the whole project exists for. Dana says she's done it. Behind this spinner it's querying the training system and reconciling every person against every record."</td></tr>
+          <tr><td class="num">2:30</td><td>Verdict lands <span class="stamp fail">Rejected</span> &mdash; scroll the gaps</td><td class="num">&mdash;</td><td>"Rejected. Eight of fourteen aren't trained. Three are stale on revision B, five have nothing at all &mdash; and it names every one. A checkbox would have closed this."</td></tr>
+          <tr><td class="num">3:15</td><td>Click through to the run details</td><td class="num">&mdash;</td><td>"Every claim leaves a receipt: the queries it ran, the record IDs it got back, which ones the verdict cites. Cite a record it never fetched and the verdict is thrown out before anyone sees it."</td></tr>
+          <tr><td class="num">4:00</td><td>Terminal: <code>python scripts/seed_bigquery.py --phase 2</code></td><td class="num">9s</td><td>"So the training actually happens. Eight new records land in the LMS."</td></tr>
+          <tr><td class="num">4:15</td><td>Back to ACT-0417-1, claim again as <code>dana</code></td><td class="num">44s</td><td>"Same action, same agents, same prompts. Nothing changed except the facts."</td></tr>
+          <tr><td class="num">5:00</td><td><span class="stamp pass">Verified</span> &mdash; then add action 2, owner <code>sam</code>, and claim it</td><td class="num">13s + 38s</td><td>"Second action, different evidence domain entirely &mdash; it reads the SOP text and confirms the torque step is really in revision C at 0.45 newton-metres."</td></tr>
+          <tr><td class="num">6:00</td><td>Back to the incident &mdash; state is <span class="stamp neutral">Watching</span></td><td class="num">&mdash;</td><td>"Both actions verified. Notice it did not say closed. It says watching. Most systems stop here."</td></tr>
+          <tr><td class="num">6:20</td><td>Select 30, click <b>Simulate day-N check</b></td><td class="num">11s</td><td>"Thirty days on. Complaint rate down from 11.97 per ten thousand to 7.95. That passes."</td></tr>
+          <tr><td class="num">6:50</td><td>Select 60, click <b>Simulate day-N check</b></td><td class="num">23s</td><td>"Sixty days. Twelve ninety-five &mdash; worse than before the fix. Nobody filed this. The fix looked like it held at thirty days and it didn't."</td></tr>
+          <tr><td class="num">7:20</td><td>Scroll to the reopen and the approval card</td><td class="num">&mdash;</td><td>"It reopened the incident by itself and drafted containment. And then it stopped, because placing a hold on shipped stock is not an agent's call."</td></tr>
+          <tr><td class="num">7:45</td><td>Type your name, <b>Decide</b> &rarr; APPROVED</td><td class="num">instant</td><td>"A human decides. Hold placed, recorded on the timeline."</td></tr>
+          <tr><td class="num">8:00</td><td>Switch to tab 2, <code>/agents</code></td><td class="num">&mdash;</td><td>"Seven agents. Five of them can't touch data at all. The two that can only have read-only queries. No agent in this system can close a corrective action &mdash; it can only produce evidence about one."</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <h3>If a claim is slower than the table says</h3>
+      <p>Keep talking &mdash; there is no failure mode where the page hangs forever. The retry logic waits out a rate limit with backoff, so an occasional claim takes 90 seconds instead of 60. The narration slots above are written long enough to absorb it.</p>
+      <p>If you would rather have no spinner on camera at all, record against the deployed service instead: there the claim returns immediately and you refresh into the verdict when you're ready.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
     <h2>The numbers</h2>
     <p class="sub">Last full validation run against live Google Cloud.</p>
     <div class="scroll">
