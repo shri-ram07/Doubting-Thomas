@@ -95,6 +95,7 @@ async def incident_page(request: Request, incident_id: str):
             "checks": checks,
             "approvals": approvals,
             "events": events,
+            "demo_mode": get_settings().demo_mode,
         },
     )
 
@@ -182,7 +183,9 @@ async def action_page(request: Request, action_id: str):
         raise HTTPException(status_code=404, detail="unknown action")
     run = store.get("verification_runs", action.current_claim_id) if action.current_claim_id else None
     return templates.TemplateResponse(
-        request, "action.html", {"action": action, "run": run}
+        request,
+        "action.html",
+        {"action": action, "run": run, "demo_mode": get_settings().demo_mode},
     )
 
 

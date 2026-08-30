@@ -39,16 +39,30 @@
 <p class="muted">Effectiveness plan: {{ incident.plan_status }}</p>
 {% endif %}
 
+{% if demo_mode %}
+<form method="post" action="/demo/incidents/{{ incident.incident_id }}/delete" class="inline"
+      style="margin:.2rem 0 .4rem"
+      onsubmit="return confirm('Delete {{ incident.incident_id }} and every action, run, check, approval and event on it?')">
+  <button class="danger">Delete this incident</button>
+</form>
+{% endif %}
+
 <h2>Corrective actions</h2>
 {% if actions %}
 <div class="tw"><table>
-  <tr><th>Action</th><th>What was promised</th><th>Owner</th><th>State</th></tr>
+  <tr><th>Action</th><th>What was promised</th><th>Owner</th><th>State</th>
+      {% if demo_mode %}<th></th>{% endif %}</tr>
   {% for action in actions %}
   <tr>
     <td><a href="/actions/{{ action.action_id }}">{{ action.action_id }}</a></td>
     <td>{{ action.text }}</td>
     <td class="muted">{{ action.owner }}</td>
     <td><span class="state {{ action.state }}">{{ action.state }}</span></td>
+    {% if demo_mode %}
+    <td><form method="post" action="/demo/actions/{{ action.action_id }}/delete" class="inline"
+              onsubmit="return confirm('Delete {{ action.action_id }} and its verification runs?')">
+          <button class="danger">Delete</button></form></td>
+    {% endif %}
   </tr>
   {% endfor %}
 </table></div>

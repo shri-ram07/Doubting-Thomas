@@ -74,6 +74,14 @@
 </div>
 {% endif %}
 
+{% if demo_mode %}
+<form method="post" action="/demo/actions/{{ action.action_id }}/delete" class="inline"
+      style="margin:.3rem 0"
+      onsubmit="return confirm('Delete {{ action.action_id }} and its verification runs?')">
+  <button class="danger">Delete this action</button>
+</form>
+{% endif %}
+
 <h2>Evidence contract <span class="state">{{ action.contract_status }}</span></h2>
 {% if action.contract %}
 <div class="card">

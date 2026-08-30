@@ -114,3 +114,65 @@ def test_complete_training_loads_phase_two_rows(fake_store, monkeypatch):
     # the 8 operators who were stale or missing in phase 1
     assert {r["person_id"] for r in rows} == {f"OP-3{i:02d}" for i in range(7, 15)}
     assert all(r["sop_revision"] == "C" for r in rows)
+
+
+def _with_children(store: FakeStore) -> None:
+    """INC-0417 with two actions, a run on each, and events for both."""
+    from domain.models import Event, EventType, RunState, VerificationRun
+    from tests.workflows.conftest import make_contract
+
+    store.put("incidents", Incident(
+        incident_id=DEMO_INCIDENT_ID, title="t", description="d",
+        product_id="P-2201", line_id="L3", sop_ids=["SOP-117"], opened_at=NOW,
+    ))
+    for aid, cid in (("ACT-1", "CLM-1"), ("ACT-2", "CLM-2")):
+        store.put("actions", Action(
+            action_id=aid, incident_id=DEMO_INCIDENT_ID, text="t", owner="dana",
+        ))
+        store.put("verification_runs", VerificationRun(
+            claim_id=cid, action_id=aid, incident_id=DEMO_INCIDENT_ID,
+            state=RunState.COMPLETED, contract_snapshot=make_contract(),
+        ))
+        store.append_event(Event(
+            event_id=f"EV-{aid}", incident_id=DEMO_INCIDENT_ID, action_id=aid,
+            type=EventType.ACTION_CREATED, at=NOW, actor="human:dana", summary="s",
+        ))
+
+
+def test_delete_action_removes_only_that_action_and_its_run(fake_store, enqueued):
+    _with_children(fake_store)
+    client = TestClient(app, follow_redirects=False)
+
+    assert client.post("/demo/actions/ACT-1/delete").status_code == 303
+
+    assert fake_store.get("actions", "ACT-1") is None
+    assert fake_store.get("verification_runs", "CLM-1") is None
+    assert fake_store.get("events", "EV-ACT-1") is None
+    # the sibling action and the incident itself are untouched
+    assert fake_store.get("actions", "ACT-2") is not None
+    assert fake_store.get("verification_runs", "CLM-2") is not None
+    assert fake_store.get("incidents", DEMO_INCIDENT_ID) is not None
+
+
+def test_delete_incident_cascades_to_everything_on_it(fake_store, enqueued):
+    _with_children(fake_store)
+    client = TestClient(app, follow_redirects=False)
+
+    assert client.post(f"/demo/incidents/{DEMO_INCIDENT_ID}/delete").status_code == 303
+
+    assert fake_store.get("incidents", DEMO_INCIDENT_ID) is None
+    for aid, cid in (("ACT-1", "CLM-1"), ("ACT-2", "CLM-2")):
+        assert fake_store.get("actions", aid) is None
+        assert fake_store.get("verification_runs", cid) is None
+
+
+def test_delete_routes_404_on_unknown_ids_and_when_demo_mode_is_off(fake_store, enqueued, monkeypatch):
+    client = TestClient(app, follow_redirects=False)
+    assert client.post("/demo/actions/NOPE/delete").status_code == 404
+    assert client.post("/demo/incidents/NOPE/delete").status_code == 404
+
+    _with_children(fake_store)
+    monkeypatch.setenv("DEMO_MODE", "false")
+    get_settings.cache_clear()
+    assert client.post("/demo/actions/ACT-1/delete").status_code == 404
+    assert fake_store.get("actions", "ACT-1") is not None

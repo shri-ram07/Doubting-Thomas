@@ -42,17 +42,34 @@ DEMO_INCIDENT_DESCRIPTION = (
 DEMO_INCIDENT_AGE_DAYS = 100
 
 
+def delete_incident(store: Store, incident_id: str) -> int:
+    """Delete one incident and everything hanging off it. Returns the document count."""
+    deleted = 0
+    for collection in OWNED_COLLECTIONS:
+        for entity in store.list(collection, incident_id=incident_id):
+            if store.delete(collection, entity_id(collection, entity)):
+                deleted += 1
+    if store.delete("incidents", incident_id):
+        deleted += 1
+    return deleted
+
+
+def delete_action(store: Store, action_id: str) -> int:
+    """Delete one action with its verification runs and its own events. The incident
+    and anything belonging to its sibling actions are left alone."""
+    deleted = 0
+    for collection in ("verification_runs", "events"):
+        for entity in store.list(collection, action_id=action_id):
+            if store.delete(collection, entity_id(collection, entity)):
+                deleted += 1
+    if store.delete("actions", action_id):
+        deleted += 1
+    return deleted
+
+
 def clear_demo_documents(store: Store) -> int:
     """Delete the demo incidents and everything hanging off them. Returns the count."""
-    deleted = 0
-    for incident_id in DEMO_INCIDENT_IDS:
-        for collection in OWNED_COLLECTIONS:
-            for entity in store.list(collection, incident_id=incident_id):
-                if store.delete(collection, entity_id(collection, entity)):
-                    deleted += 1
-        if store.delete("incidents", incident_id):
-            deleted += 1
-    return deleted
+    return sum(delete_incident(store, iid) for iid in DEMO_INCIDENT_IDS)
 
 
 def seed_demo_incident(store: Store) -> Incident:
@@ -108,6 +125,30 @@ async def demo_reset():
     deleted = await reset_demo(get_store())
     log.info("demo reset: %d documents deleted", deleted)
     return RedirectResponse("/", status_code=303)
+
+
+@router.post("/incidents/{incident_id}/delete")
+async def demo_delete_incident(incident_id: str):
+    _require_demo_mode()
+    store = get_store()
+    if store.get("incidents", incident_id) is None:
+        raise HTTPException(status_code=404, detail="unknown incident")
+    deleted = delete_incident(store, incident_id)
+    log.info("demo delete: incident %s, %d documents", incident_id, deleted)
+    return RedirectResponse("/", status_code=303)
+
+
+@router.post("/actions/{action_id}/delete")
+async def demo_delete_action(action_id: str):
+    _require_demo_mode()
+    store = get_store()
+    action = store.get("actions", action_id)
+    if action is None:
+        raise HTTPException(status_code=404, detail="unknown action")
+    incident_id = action.incident_id
+    deleted = delete_action(store, action_id)
+    log.info("demo delete: action %s, %d documents", action_id, deleted)
+    return RedirectResponse(f"/incidents/{incident_id}", status_code=303)
 
 
 @router.post("/complete-training")
